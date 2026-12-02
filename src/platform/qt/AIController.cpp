@@ -357,9 +357,11 @@ void AIController::mobileFrame(const QJsonValue& id, const QJsonObject& args, bo
 		reply(m_mobileSocket, id, result, { }, false);
 		return;
 	}
-	const auto image = m_mobileCore->getPixels().copy();
+	const auto image = m_mobileCore->getPixels();
 	guard.resume();
-	if (video) {
+	if (image.isNull()) {
+		result.insert("frame_error", tr("The PC could not capture the game screen."));
+	} else if (video) {
 		if (!m_mobileVideo)
 			m_mobileVideo = std::make_unique<MobileVideoEncoder>(MobileVideoEncoder::defaultEncoders(codec == "hevc"));
 		const QImage rgbx = image.format() == QImage::Format_RGBX8888 ? image : image.convertToFormat(QImage::Format_RGBX8888);
@@ -384,8 +386,11 @@ void AIController::mobileFrame(const QJsonValue& id, const QJsonObject& args, bo
 		QByteArray png;
 		QBuffer output(&png);
 		output.open(QIODevice::WriteOnly);
-		if (image.save(&output, "PNG"))
+		if (image.save(&output, "PNG")) {
 			result.insert("png", QString::fromLatin1(png.toBase64()));
+		} else {
+			result.insert("frame_error", tr("The PC could not encode the game screen as PNG."));
+		}
 	}
 	reply(m_mobileSocket, id, result, { }, false);
 }
@@ -448,10 +453,8 @@ QJsonObject AIController::mobileSession() const {
 QJsonObject AIController::observation(bool screenshot) {
 	CoreController::Interrupter guard(m_core);
 	auto core = m_core->thread()->core;
-	// Use the completed frame, rather than a framebuffer halfway through
-	// rendering. Detach the image before letting emulation continue.
-	QImage image;
-	if (screenshot) image = m_core->getPixels().copy();
+	// Keep the completed frame and game state under the same interruption.
+	const QImage image = screenshot ? m_core->getPixels() : QImage();
 	if (screenshot && image.isNull()) return {{"error", "Framebuffer unavailable"}};
 	auto result = session();
 	result.insert("frame", double(m_core->frameCounter()));

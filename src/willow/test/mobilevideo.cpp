@@ -238,6 +238,15 @@ int main() {
 		CHECK(packets.empty());
 	}
 	{
+		MobileVideoEncoder encoder({ "libx264" });
+		std::vector<MobileVideoEncoder::Packet> packets;
+		CHECK(!encoder.encode({}, true, &packets));
+		CHECK(encoder.error() == "Invalid video frame");
+		CHECK(packets.empty());
+		CHECK(encoder.encode(pattern(240, 160, 0).frame(), true, &packets));
+		CHECK(!packets.empty() && packets.front().key);
+	}
+	{
 		MobileVideoEncoder encoder({"libx264"}, 1);
 		std::vector<MobileVideoEncoder::Packet> packets;
 		// Rows may be padded past width * 4 bytes.

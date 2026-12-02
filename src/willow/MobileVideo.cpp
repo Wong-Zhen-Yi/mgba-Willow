@@ -329,7 +329,10 @@ bool MobileVideoEncoder::drain(std::vector<Packet>* packets) {
 
 bool MobileVideoEncoder::encode(const VideoFrame& source, bool keyframe, std::vector<Packet>* packets) {
 #ifdef USE_FFMPEG
-	if (!source.pixels || source.width <= 0 || source.height <= 0) return true;
+	if (!source.pixels || source.width <= 0 || source.height <= 0 || source.stride / 4 < source.width) {
+		m_error = "Invalid video frame";
+		return false;
+	}
 	const VideoSize size{ source.width, source.height };
 	while (true) {
 		if (!m_context || size != m_source) {

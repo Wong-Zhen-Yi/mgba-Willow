@@ -1,3 +1,5 @@
+import { createMobilePlayback } from './mobile-playback.js';
+
 const byId = id => document.getElementById(id);
 const pickerStatus = byId('picker-status');
 const library = byId('library');
@@ -44,18 +46,7 @@ let autoPlayPending;
 let autoPlayModels = [];
 let gameSpeed;
 let gba = false;
-// The PC encodes video and WebCodecs decodes it on the phone.
-let decoder;
-let decoderTimer;
-let needKey = true;
-let chunks = 0;
-let video = null;
-let requestedVideo = 'png';
-let videoRequest = 0;
-let videoSupport;
-let streamFallback = '';
-let pngBusy = false;
-let pngNext;
+const playback = createMobilePlayback({ send, paint, update: renderPlayerStatus });
 let retry = 500;
 let busySince = 0;
 let lastKeys = 0;
@@ -315,108 +306,7 @@ function clearGame() {
   gamepad.inert = true;
   byId('waiting').hidden = false;
   screen.hidden = true;
-  closeDecoder();
-  video = null;
-  requestedVideo = 'png';
-  streamFallback = '';
-  videoRequest++;
-  pngNext = undefined;
-}
-
-function closeDecoder() {
-  clearTimeout(decoderTimer);
-  const previous = decoder;
-  decoder = undefined;
-  if (previous && previous.state !== 'closed') previous.close();
-  needKey = true;
-}
-
-async function supportsVideo(codec) {
-  if (!window.isSecureContext || !('VideoDecoder' in window)) return false;
-  try {
-    return (await VideoDecoder.isConfigSupported({
-      codec, codedWidth: 480, codedHeight: 320, optimizeForLatency: true,
-    })).supported;
-  } catch { return false; }
-}
-
-async function chooseVideo() {
-  const request = ++videoRequest;
-  const mode = videoMode.value;
-  if (mode === 'png') return requestStream('png');
-  videoSupport ??= Promise.all([supportsVideo('hvc1.1.6.L120.B0'), supportsVideo('avc1.64001e')]);
-  const [hevc, h264] = await videoSupport;
-  if (!attached || request !== videoRequest) return;
-  streamFallback = mode === 'auto' && !hevc ? 'HEVC decoding is unavailable in this browser.' : '';
-  if (!h264 && (mode === 'h264' || !hevc)) streamFallback = 'Video decoding is unavailable in this browser.';
-  requestStream(mode === 'auto' && hevc ? 'hevc' : h264 ? 'h264' : 'png', streamFallback);
-}
-
-function requestStream(codec, fallback = '') {
-  closeDecoder();
-  video = null;
-  requestedVideo = codec;
-  streamFallback = fallback;
-  send({ type: 'video', codec });
-  if (codec !== 'png') {
-    decoderTimer = setTimeout(() => fallbackVideo(codec, `No ${videoLabel(codec)} frames arrived.`), 5000);
-  }
-  renderPlayerStatus();
-}
-
-async function fallbackVideo(codec, reason) {
-  if (!attached || codec !== requestedVideo) return;
-  const request = ++videoRequest;
-  closeDecoder();
-  const [, h264] = await videoSupport;
-  if (!attached || request !== videoRequest) return;
-  requestStream(codec === 'hevc' && h264 ? 'h264' : 'png', reason);
-}
-
-function configureVideo(message) {
-  if (message.codec !== requestedVideo) return;
-  closeDecoder();
-  video = message;
-  const failed = () => fallbackVideo(message.codec, `${videoLabel(message.codec)} could not be decoded.`);
-  try {
-    const current = new VideoDecoder({
-      output: frame => {
-        if (current === decoder) {
-          clearTimeout(decoderTimer);
-          drawFrame(frame);
-        } else frame.close();
-      },
-      error: () => { if (current === decoder) failed(); },
-    });
-    decoder = current;
-    current.configure({ codec: message.format, codedWidth: message.width, codedHeight: message.height,
-                        optimizeForLatency: true, hardwareAcceleration: 'prefer-hardware' });
-    decoderTimer = setTimeout(failed, 5000);
-  } catch {
-    failed();
-  }
-  renderPlayerStatus();
-}
-
-function decodeChunk(bytes, key) {
-  if (!decoder || decoder.state !== 'configured' || (needKey && !key)) return;
-  // A phone that falls behind skips ahead to the next keyframe rather than lagging.
-  if (decoder.decodeQueueSize > 4) {
-    needKey = true;
-    send({ type: 'keyframe' });
-    return;
-  }
-  needKey = false;
-  try {
-    decoder.decode(new EncodedVideoChunk({ type: key ? 'key' : 'delta', timestamp: chunks++ * 16667, data: bytes }));
-  } catch {
-    fallbackVideo(requestedVideo, `${videoLabel(requestedVideo)} could not be decoded.`);
-  }
-}
-
-function drawFrame(frame) {
-  if (attached) paint(frame, frame.displayWidth, frame.displayHeight);
-  frame.close();
+  playback.stop();
 }
 
 function paint(image, width, height) {
@@ -428,28 +318,6 @@ function paint(image, width, height) {
   if (screen.hidden) {
     screen.hidden = false;
     byId('waiting').hidden = true;
-  }
-}
-
-async function showPng(bytes) {
-  if (pngBusy) {
-    pngNext = bytes;
-    return;
-  }
-  pngBusy = true;
-  const url = URL.createObjectURL(new Blob([bytes], { type: 'image/png' }));
-  try {
-    const image = new Image();
-    image.src = url;
-    await image.decode();
-    if (attached && requestedVideo === 'png') paint(image, image.naturalWidth, image.naturalHeight);
-  } catch {}
-  URL.revokeObjectURL(url);
-  pngBusy = false;
-  if (pngNext) {
-    const next = pngNext;
-    pngNext = undefined;
-    showPng(next);
   }
 }
 
@@ -494,16 +362,15 @@ function setSpeed(speed) {
   byId('speed-note').hidden = speed !== undefined;
 }
 
-const videoLabel = codec => ({ hevc: 'HEVC', h264: 'H.264', png: 'PNG' })[codec];
-
 function renderPlayerStatus() {
-  const encoder = video?.encoder?.endsWith('_nvenc') ? 'NVIDIA NVENC' : video?.hardware ? 'GPU' : 'CPU';
-  const stream = video ? `${videoLabel(video.codec)} · ${encoder}`
-    : requestedVideo === 'png' ? 'PNG' : `Starting ${videoLabel(requestedVideo)}…`;
-  const connection = paused ? 'Paused on PC. Resume in mGBA to play.' : stream;
+  const { label, detail, error } = playback.describe();
+  const connection = paused ? 'Paused on PC. Resume in mGBA to play.' : label;
   const message = autoPlayState?.message;
-  showPlayerStatus(message ? (paused ? `${connection} ${message}` : message) : connection, Boolean(message || paused));
-  const streamText = streamFallback ? `${stream}. ${streamFallback}` : stream;
+  const gameStatus = message ? (paused ? `${connection} ${message}` : message) : connection;
+  showPlayerStatus(error || gameStatus, Boolean(error || message || paused));
+  const waiting = error || 'Waiting for the picture…';
+  if (attached && screen.hidden && hint.textContent !== waiting) hint.textContent = waiting;
+  const streamText = detail ? `${label}. ${detail}` : label;
   const streamStatus = byId('stream-status');
   if (streamStatus.textContent !== streamText) streamStatus.textContent = streamText;
 }
@@ -641,7 +508,7 @@ speedSelect.onchange = () => {
 };
 videoMode.onchange = () => {
   saveSetting(videoMode, 'willow-video-mode');
-  if (attached) chooseVideo();
+  if (attached) playback.select(videoMode.value);
 };
 
 function handle(message) {
@@ -698,7 +565,7 @@ function handle(message) {
       byId('game-title').hidden = false;
       hint.textContent = 'Waiting for the picture…';
       showPause(message.paused);
-      chooseVideo();
+      playback.select(videoMode.value);
       updateWakeLock();
       break;
     case 'pause':
@@ -734,8 +601,9 @@ function handle(message) {
       }
       break;
     case 'video':
-      if (message.failed) fallbackVideo(message.failed, `PC encoder unavailable for ${videoLabel(message.failed)}.`);
-      else if (message.format && attached) configureVideo(message);
+    case 'video-error':
+    case 'video-started':
+      if (attached) playback.control(message);
       break;
     case 'detached':
       if (document.body.dataset.page === 'play') {
@@ -757,12 +625,7 @@ function connect() {
   socket.onopen = () => send({ type: 'pair', token });
   socket.onmessage = ({ data }) => {
     if (typeof data === 'string') return handle(JSON.parse(data));
-    if (!attached) return;
-    // The first byte says what follows: 0 PNG, 1 video delta, 2 video keyframe.
-    const bytes = new Uint8Array(data);
-    if (bytes[0] === 0) {
-      if (requestedVideo === 'png') showPng(bytes.subarray(1));
-    } else decodeChunk(bytes.subarray(1), bytes[0] === 2);
+    if (attached) playback.receive(data);
   };
   socket.onclose = ({ code }) => {
     paired = false;

@@ -4,11 +4,13 @@ import { readFile } from 'node:fs/promises';
 import { isIPv4 } from 'node:net';
 import { WebSocket, WebSocketServer } from 'ws';
 import { Bridge, descriptors } from './bridge.mjs';
+import { createMobileFrameRelay } from './mobile-frame-relay.mjs';
 
 const files = new Map([
   ['/', ['mobile.html', 'text/html; charset=utf-8']],
   ['/mobile.css', ['mobile.css', 'text/css; charset=utf-8']],
   ['/mobile.js', ['mobile.js', 'text/javascript; charset=utf-8']],
+  ['/mobile-playback.js', ['mobile-playback.js', 'text/javascript; charset=utf-8']],
 ]);
 
 const pageHeaders = {
@@ -67,18 +69,12 @@ export async function createMobileServer({ origin, token, pid, directory }) {
     let browsing = false;
     let fetchingArt = false;
     let launching = false;
-    let capturing = false;
     let autoplayRequest;
     let speedRequest;
     let pendingInputs = 0;
     let platform;
-    let lastFrame;
     let lastPaused;
     let lastAutoPlay;
-    let codec = 'png';
-    let streamRevision = 0;
-    let keyframe = true;
-    let lastVideo;
     let alive = true;
 
     const send = message => {
@@ -91,6 +87,7 @@ export async function createMobileServer({ origin, token, pid, directory }) {
     }
     function lost(error, client) {
       if (client !== bridge) return;
+      frames.detach();
       bridge.close();
       bridge = undefined;
       send({ type: 'detached', message: error.message });
@@ -108,58 +105,22 @@ export async function createMobileServer({ origin, token, pid, directory }) {
       alive = false;
       ws.ping();
     }, 5000);
-    // Binary frames start with a type byte: 0 PNG, 1 video delta, 2 video keyframe.
-    const binary = (type, base64) => ws.send(Buffer.concat([Buffer.from([type]), Buffer.from(base64, 'base64')]));
-    async function pull() {
-      if (!bridge || capturing || ws.readyState !== WebSocket.OPEN || ws.bufferedAmount > 128 * 1024) return;
-      const client = bridge;
-      const requestedCodec = codec;
-      const revision = streamRevision;
-      const video = requestedCodec !== 'png';
-      let streamed = false;
-      capturing = true;
-      try {
-        // Video requests wait on the PC for the next frame, so they run back to back.
-        const result = await client.request('mobile_frame', video ?
-          { after: lastFrame, codec, keyframe, wait: true } : { after: lastFrame });
-        if (client !== bridge || ws.readyState !== WebSocket.OPEN) return;
+    const frames = createMobileFrameRelay({
+      canSend: () => ws.readyState === WebSocket.OPEN && ws.bufferedAmount <= 128 * 1024,
+      send,
+      // Binary frames start with a type byte: 0 PNG, 1 video delta, 2 video keyframe.
+      binary: (type, base64) => {
+        if (ws.readyState === WebSocket.OPEN) ws.send(Buffer.concat([Buffer.from([type]), Buffer.from(base64, 'base64')]));
+      },
+      updateGame(result) {
         if (lastPaused !== result.paused) {
           lastPaused = result.paused;
           send({ type: 'pause', paused: lastPaused });
         }
         updateAutoPlay(result.autoplay);
-        // Ignore a reply that raced a codec switch; the next pull uses the new codec.
-        if (revision !== streamRevision) return;
-        if (video && result.video_error) {
-          codec = 'png';
-          lastFrame = undefined;
-          send({ type: 'video', codec, failed: requestedCodec, reason: result.video_error });
-        } else if (video && result.video) {
-          const { encoder, hardware, codec: format, width, height, packets } = result.video;
-          const config = JSON.stringify([encoder, format, width, height]);
-          if (format && config !== lastVideo) {
-            lastVideo = config;
-            send({ type: 'video', codec, encoder, hardware, format, width, height });
-          }
-          lastFrame = result.frame;
-          for (const packet of packets) {
-            if (packet.key) keyframe = false;
-            binary(packet.key ? 2 : 1, packet.data);
-          }
-          streamed = true;
-        } else if (!video && result.png) {
-          lastFrame = result.frame;
-          binary(0, result.png);
-        }
-      } catch (error) {
-        lost(error, client);
-      } finally {
-        capturing = false;
-      }
-      if (streamed) setImmediate(pull);
-    }
-    // Paces PNG, and restarts video after a pause or a full send buffer.
-    const frames = setInterval(pull, 50);
+      },
+      lost,
+    });
 
     ws.on('pong', () => { alive = true; });
     ws.on('error', () => ws.terminate());
@@ -167,7 +128,7 @@ export async function createMobileServer({ origin, token, pid, directory }) {
       clearTimeout(authenticate);
       unpaired.delete(ws);
       clearInterval(heartbeat);
-      clearInterval(frames);
+      frames.detach();
       bridge?.close();
       bridge = undefined;
       if (controller === ws) controller = undefined;
@@ -285,13 +246,11 @@ export async function createMobileServer({ origin, token, pid, directory }) {
           }
           bridge = client;
           platform = game.platform;
-          lastFrame = undefined;
-          keyframe = true;
-          lastVideo = undefined;
           lastPaused = game.paused;
           lastAutoPlay = JSON.stringify(game.autoplay);
           send({ type: 'attached', title: game.title, platform, paused: lastPaused, autoplay: game.autoplay,
                  autoplay_models: game.autoplay_models, speed: game.speed });
+          frames.attach(client);
         } catch (error) {
           client?.close();
           send({ type: 'error', message: error.message });
@@ -302,18 +261,17 @@ export async function createMobileServer({ origin, token, pid, directory }) {
       }
       if (message.type === 'video') {
         if (!['hevc', 'h264', 'png'].includes(message.codec)) return;
-        codec = message.codec;
-        streamRevision++;
-        keyframe = true;
-        lastVideo = undefined;
-        lastFrame = undefined;
+        const acknowledgesSelection = Number.isSafeInteger(message.request);
+        frames.selectCodec(message.codec, acknowledgesSelection);
+        if (acknowledgesSelection) send({ type: 'video-started', request: message.request });
         return;
       }
       if (message.type === 'keyframe') {
-        keyframe = true;
+        frames.requestKeyframe();
         return;
       }
       if (message.type === 'disconnect') {
+        frames.detach();
         bridge?.close();
         bridge = undefined;
         send({ type: 'detached' });

@@ -396,6 +396,14 @@ static void _GBACoreLoadConfig(struct mCore* core, const struct mCoreConfig* con
 	mCoreConfigCopyValue(&core->config, config, "videoScale");
 }
 
+#ifdef BUILD_GLES3
+static int _GBACoreGLScale(const struct mCoreConfig* config) {
+	int scale = 1;
+	mCoreConfigGetIntValue(config, "videoScale", &scale);
+	return scale > 0 ? scale : 1;
+}
+#endif
+
 static void _GBACoreReloadConfigOption(struct mCore* core, const char* option, const struct mCoreConfig* config) {
 	struct GBA* gba = core->board;
 	if (!config) {
@@ -451,9 +459,7 @@ static void _GBACoreReloadConfigOption(struct mCore* core, const char* option, c
 		}
 		bool value;
 		if (gbacore->glRenderer.outputTex != (unsigned) -1 && mCoreConfigGetBoolValue(&core->config, "hwaccelVideo", &value) && value) {
-			int scale;
-			mCoreConfigGetIntValue(config, "videoScale", &scale);
-			GBAVideoGLRendererSetScale(&gbacore->glRenderer, scale);
+			GBAVideoGLRendererSetScale(&gbacore->glRenderer, _GBACoreGLScale(config));
 		}
 		return;
 	}
@@ -466,7 +472,7 @@ static void _GBACoreReloadConfigOption(struct mCore* core, const char* option, c
 #ifdef BUILD_GLES3
 		bool value;
 		if (gbacore->glRenderer.outputTex != (unsigned) -1 && mCoreConfigGetBoolValue(&core->config, "hwaccelVideo", &value) && value) {
-			mCoreConfigGetIntValue(&core->config, "videoScale", &gbacore->glRenderer.scale);
+			gbacore->glRenderer.scale = _GBACoreGLScale(&core->config);
 			renderer = &gbacore->glRenderer.d;
 		} else {
 			gbacore->glRenderer.scale = 1;
@@ -749,7 +755,7 @@ static void _GBACoreReset(struct mCore* core) {
 		}
 #ifdef BUILD_GLES3
 		if (gbacore->glRenderer.outputTex != (unsigned) -1 && mCoreConfigGetBoolValue(&core->config, "hwaccelVideo", &value) && value) {
-			mCoreConfigGetIntValue(&core->config, "videoScale", &gbacore->glRenderer.scale);
+			gbacore->glRenderer.scale = _GBACoreGLScale(&core->config);
 			renderer = &gbacore->glRenderer.d;
 		} else {
 			gbacore->glRenderer.scale = 1;

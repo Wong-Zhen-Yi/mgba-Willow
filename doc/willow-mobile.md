@@ -89,9 +89,10 @@ screen-awake choices.
 
 ## Video stream
 
-**Settings → Video stream** defaults to **Auto (prefer NVIDIA HEVC)**. If the
-browser supports HEVC decoding, Willow tries encoding HEVC (H.265) on the PC's
-NVIDIA GPU with NVENC. It falls back to H.264 if either side cannot use HEVC.
+**Settings → Video stream** defaults to **Auto (prefer NVIDIA HEVC)**. When the
+browser reports HEVC decoding support, Willow tries encoding HEVC (H.265) on
+the PC's NVIDIA GPU with NVENC. It falls back to H.264 if either side cannot
+use the stream or a picture does not arrive.
 For H.264, the PC tries NVENC, AMD AMF, Intel Quick Sync, and Windows Media
 Foundation, then x264 on the CPU. Settings shows the active codec and encoder.
 Frames are doubled with sharp pixel edges before encoding, so a GBA game
@@ -153,9 +154,8 @@ certificates are also turned off for the tailnet, it uses `http`.
   iPhone, or use the default Funnel mode.
 - **The phone can't see the game:** keep **AI → MCP Enabled** checked in
   Willow and open a single-player game. Resume a paused game on the PC.
-- **“Waiting for the picture…” after the game opens (observed 2 December 2026):**
-  An iPhone paired and opened Pokémon Emerald, but the picture stayed blank
-  while the phone showed “Starting HEVC…”. Emerald was running unpaused on the
-  PC, and the pairing page remained reachable. Switching to PNG was suggested,
-  but the user later reported the picture still had not loaded. The selected
-  codec during the retry and the cause remain unverified.
+- **The game opens but the picture does not appear:** Rebuild and restart
+  Willow from the double-click launcher, then reconnect the phone. Older
+  builds could return no frames with the OpenGL renderer, including in PNG
+  mode. Check **Settings → Video** on the phone for the current stream
+  format and any capture or playback error.

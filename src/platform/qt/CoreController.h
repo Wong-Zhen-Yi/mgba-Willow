@@ -99,6 +99,7 @@ public:
 	QString savePath() const { return m_savePath; }
 
 	const mColor* drawContext();
+	// An owned copy of the completed frame, or a null image when capture is unavailable.
 	QImage getPixels();
 
 	bool isPaused();

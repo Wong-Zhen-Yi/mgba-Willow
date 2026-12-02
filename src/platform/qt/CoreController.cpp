@@ -254,26 +254,32 @@ const mColor* CoreController::drawContext() {
 }
 
 QImage CoreController::getPixels() {
-	QByteArray buffer;
-	QSize size = screenDimensions();
-	size_t stride = size.width() * BYTES_PER_PIXEL;
-
 	if (!m_hwaccel) {
-		buffer = m_completeBuffer;
-	} else {
-		Interrupter interrupter(this);
-		const void* pixels;
-		m_threadContext.core->getPixels(m_threadContext.core, &pixels, &stride);
-		// The OpenGL renderer reads back at its upscaled size.
-		size *= videoScale();
-		stride *= BYTES_PER_PIXEL;
-		buffer = QByteArray::fromRawData(static_cast<const char*>(pixels), stride * size.height());
+		QMutexLocker locker(&m_bufferMutex);
+		const QSize size = screenDimensions();
+		const auto stride = size.width() * BYTES_PER_PIXEL;
+		if (size.isEmpty() || m_completeBuffer.size() < stride * size.height()) {
+			return {};
+		}
+		const auto* pixels = reinterpret_cast<const uchar*>(m_completeBuffer.constData());
+		return QImage(pixels, size.width(), size.height(), stride, QImage::Format_RGBX8888).copy();
 	}
 
-	QImage image(reinterpret_cast<const uchar*>(buffer.constData()),
-	             size.width(), size.height(), stride, QImage::Format_RGBX8888);
-	image.bits(); // Cause QImage to detach
-	return image;
+	Interrupter interrupter(this);
+	// currentVideoSize already describes the scaled OpenGL readback.
+	const QSize size = screenDimensions();
+	if (size.isEmpty()) {
+		return {};
+	}
+	const void* pixels = nullptr;
+	size_t stride = 0;
+	m_threadContext.core->getPixels(m_threadContext.core, &pixels, &stride);
+	if (!pixels || stride < size_t(size.width())) {
+		return {};
+	}
+	const QImage view(static_cast<const uchar*>(pixels), size.width(), size.height(), stride * BYTES_PER_PIXEL,
+	                  QImage::Format_RGBX8888);
+	return view.copy();
 }
 
 bool CoreController::isPaused() {

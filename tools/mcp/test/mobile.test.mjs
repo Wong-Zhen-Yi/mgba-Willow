@@ -108,6 +108,8 @@ test('a paired mobile controller streams frames and controls input, speed and Lu
   const page = await get('/');
   assert.equal(page.status, 200);
   assert.match(page.csp, /connect-src ws:\/\/100\.94\.12\.10:9444/);
+  assert.match(page.body, /<script type="module" src="\/mobile\.js"><\/script>/);
+  assert.match((await get('/mobile-playback.js')).body, /export function createMobilePlayback/);
   assert.match(page.body, /<button id="autoplay" type="button" disabled>Auto Play<\/button>/);
   assert.match(page.body, /<section id="settings-page" class="settings-page" aria-labelledby="settings-title" hidden>/);
   assert.equal(page.body.match(/<button class="open-settings" type="button">Settings<\/button>/g)?.length, 2);
@@ -415,7 +417,8 @@ test('a phone can switch from NVENC HEVC to H.264 and PNG', { timeout: 10000 }, 
   assert.deepEqual(await json('video'),
     { type: 'video', codec: 'hevc', encoder: 'hevc_nvenc', hardware: true, format: 'hvc1.1.6.L90.B0', width: 480, height: 320 });
   assert.deepEqual([...(await chunk(2)).subarray(1)], [0, 0, 0, 1, 38, 1]);
-  send({ type: 'video', codec: 'h264' });
+  send({ type: 'video', codec: 'h264', request: 9 });
+  assert.deepEqual(await json('video-started'), { type: 'video-started', request: 9 });
 
   // The decoder configuration arrives before the first keyframe.
   assert.deepEqual(await json('video'),
@@ -436,8 +439,10 @@ test('a phone can switch from NVENC HEVC to H.264 and PNG', { timeout: 10000 }, 
   send({ type: 'keyframe' });
   await chunk(2);
 
-  // When the PC cannot encode, the phone is told to expect PNG and gets it.
+  // The acknowledged client chooses the fallback after receiving the encoder error.
   failing = true;
-  assert.deepEqual(await json('video'), { type: 'video', codec: 'png', failed: 'h264', reason: 'libx264: not built in' });
+  assert.deepEqual(await json('video'), { type: 'video', codec: 'h264', failed: 'h264', reason: 'libx264: not built in' });
+  send({ type: 'video', codec: 'png', request: 10 });
+  assert.deepEqual(await json('video-started'), { type: 'video-started', request: 10 });
   assert.deepEqual(await chunk(0), Buffer.concat([Buffer.from([0]), fixtureFrame]));
 });

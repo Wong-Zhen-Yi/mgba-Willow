@@ -36,7 +36,8 @@ echo Auto Play models marked Pi run in the Pi agent harness; install it with npm
 echo Tap Settings on the phone for game speed, the Auto Play model, video, button size and keeping the screen awake.
 echo Settings on the PC is one page: Willow options first, then the emulator; use the sidebar or Ctrl+F to find a setting.
 echo The iPhone link uses Tailscale Funnel HTTPS; Tailscale handles the certificate.
-echo Auto video tries NVIDIA NVENC HEVC first, with H.264 and PNG fallbacks.
+echo Auto video tries NVIDIA NVENC HEVC when the browser supports it, with H.264 and PNG fallbacks.
+echo If the phone cannot get a picture, check Settings / Video on the phone for the stream status.
 echo GBA games render on the GPU with OpenGL; Willow uses the software renderer while an AI agent has control.
 echo After opening a ROM, multiple agents can connect; button actions run one at a time.
 echo Connected agents can update the Objective box with the set_objective MCP tool.
