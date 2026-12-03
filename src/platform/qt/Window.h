@@ -44,6 +44,7 @@ class LibraryController;
 class LogView;
 class MobilePairing;
 class OverrideView;
+class PlayerView;
 class SensorView;
 class ShaderSelector;
 class ShortcutController;
@@ -145,9 +146,7 @@ protected:
 	virtual void focusOutEvent(QFocusEvent*) override;
 	virtual void dragEnterEvent(QDragEnterEvent*) override;
 	virtual void dropEvent(QDropEvent*) override;
-#ifndef Q_OS_MAC
 	virtual void changeEvent(QEvent*) override;
-#endif
 
 private slots:
 	void gameStarted();
@@ -187,6 +186,7 @@ private:
 
 	void attachWidget(QWidget* widget);
 	void detachWidget();
+	void updatePlayerMode();
 
 	void appendMRU(const QString& fname);
 	void clearMRU();
@@ -217,7 +217,7 @@ private:
 	QString m_aiObjective;
 	QSize m_initialSize;
 	QSize m_savedSize;
-	int m_savedScale;
+	int m_savedScale = -1;
 
 	// TODO: Move these to a new class
 	ActionMapper m_actions;
@@ -235,6 +235,7 @@ private:
 	LoadSaveState* m_stateWindow = nullptr;
 	WindowBackground* m_screenWidget;
 	GameLibrary* m_gameLibrary;
+	PlayerView* m_playerView;
 	MobilePairing* m_mobilePairing = nullptr;
 	QPixmap m_logo{":/res/mgba-1024.png"};
 	ConfigController* m_config;

@@ -13,6 +13,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QScreen>
+#include <QStatusBar>
 #include <QWindow>
 
 #ifdef Q_OS_WIN
@@ -58,6 +59,7 @@
 #include "OverrideView.h"
 #include "PaletteView.h"
 #include "PlacementControl.h"
+#include "PlayerView.h"
 #include "PrinterView.h"
 #include "ROMInfo.h"
 #include "ReportView.h"
@@ -102,6 +104,7 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
     , m_logView(new LogView(&m_log, this))
     , m_screenWidget(new WindowBackground())
     , m_gameLibrary(new GameLibrary(this))
+    , m_playerView(new PlayerView(this))
     , m_config(config)
     , m_inputController(this)
     , m_shortcutController(new ShortcutController(this))
@@ -220,6 +223,20 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 	m_shortcutController->setActionMapper(&m_actions);
 	setupMenu(menuBar());
 	setupOptions();
+	connect(m_playerView, &PlayerView::settingsRequested, this, [this]() { openSettingsWindow(); });
+	connect(m_playerView, &PlayerView::gamesRequested, this,
+	        [this]() { m_actions.getAction("gameLibrary")->trigger(); });
+	auto autoPlay = m_actions.getAction("autoPlay");
+	connect(m_playerView, &PlayerView::autoPlayRequested, this,
+	        [autoPlay]() { autoPlay->trigger(!autoPlay->isActive()); });
+	connect(autoPlay.get(), &Action::activated, m_playerView, &PlayerView::setAutoPlayRunning);
+	connect(statusBar(), &QStatusBar::messageChanged, m_playerView, &PlayerView::setStatus);
+	connect(this, &Window::paused, m_playerView, &PlayerView::setPaused);
+	connect(m_playerView, &PlayerView::keysChanged, this, [this](unsigned keys) {
+		if (m_controller) {
+			m_controller->setScreenKeys(keys);
+		}
+	});
 	setContextMenuPolicy(Qt::CustomContextMenu);
 	connect(this, &QWidget::customContextMenuRequested, [this](const QPoint& pos) {
 		m_actions.exec(mapToGlobal(pos));
@@ -307,6 +324,9 @@ void Window::resizeFrame(const QSize& size) {
 	if (centralWidget() == m_gameLibrary || !m_config->getOption("lockFrameSize").toInt()) {
 		if (centralWidget() != m_gameLibrary) {
 			m_savedSize = size;
+		}
+		if (centralWidget() == m_playerView) {
+			newSize += m_playerView->chromeSize();
 		}
 		if (windowHandle()) {
 			QRect geom = windowHandle()->screen()->availableGeometry();
@@ -768,17 +788,16 @@ void Window::recalculateFrameSize(const QSize& size) {
 
 void Window::resizeEvent(QResizeEvent*) {
 	m_config->setOption("fullscreen", isFullScreen());
-	if (centralWidget() == m_gameLibrary) {
+	if (!centralWidget() || centralWidget() == m_gameLibrary || isFullScreen()) {
 		return;
 	}
 	if (m_config->getOption("lockFrameSize").toInt()) {
 		return;
 	}
-	QSize newSize = centralWidget()->size();
-	if (!isFullScreen()) {
-		m_config->setOption("height", newSize.height());
-		m_config->setOption("width", newSize.width());
-	}
+	QSize newSize = centralWidget() == m_playerView && m_display ? m_display->size() : centralWidget()->size();
+	m_savedSize = newSize;
+	m_config->setOption("height", newSize.height());
+	m_config->setOption("width", newSize.width());
 	recalculateFrameSize(newSize);
 }
 
@@ -910,19 +929,20 @@ void Window::dropEvent(QDropEvent* event) {
 	setController(m_manager->loadGame(url.toLocalFile()));
 }
 
-#ifndef Q_OS_MAC
 void Window::changeEvent(QEvent* event) {
+	QMainWindow::changeEvent(event);
+	if (event->type() == QEvent::ActivationChange && !isActiveWindow()) {
+		m_playerView->releaseKeys();
+	}
 	if (event->type() == QEvent::WindowStateChange) {
+		updatePlayerMode();
+#ifndef Q_OS_MAC
 		if (isFullScreen()) {
-			if (m_controller && !m_controller->isPaused()) {
-				showMenu(false);
-			} else {
-				showMenu(true);
-			}
+			showMenu(!m_controller || m_controller->isPaused());
 		}
+#endif
 	}
 }
-#endif
 
 void Window::enterFullScreen() {
 	if (!isVisible()) {
@@ -968,7 +988,14 @@ void Window::gameStarted() {
 	m_config->updateOption("lockAspectRatio");
 	m_config->updateOption("interframeBlending");
 	m_config->updateOption("resampleVideo");
-	attachWidget(m_display.get());
+	m_playerView->setGameTitle(m_controller->title());
+	m_playerView->setPaused(m_controller->isPaused());
+	m_playerView->setEffectiveKeys(0);
+	const QSize frameSize = m_savedSize.isValid() ? m_savedSize : m_initialSize;
+	attachWidget(m_playerView);
+	if (!isMaximized() && frameSize.isValid()) {
+		resizeFrame(frameSize);
+	}
 	setFocus();
 
 #ifndef Q_OS_MAC
@@ -987,8 +1014,8 @@ void Window::gameStarted() {
 		m_frameTimer.start();
 	}
 	m_focusCheck.start();
-	if (m_display->underMouse()) {
-		centralWidget()->setCursor(Qt::BlankCursor);
+	if (isFullScreen() && m_display->underMouse()) {
+		m_display->setCursor(Qt::BlankCursor);
 	}
 
 	CoreController::Interrupter interrupter(m_controller);
@@ -1131,9 +1158,8 @@ void Window::unimplementedBiosCall(int) {
 }
 
 void Window::reloadDisplayDriver() {
-	if (m_controller) {
+	if (m_controller && m_display) {
 		m_display->stopDrawing();
-		detachWidget();
 	}
 #ifdef ENABLE_SCRIPTING
 	if (m_scripting) {
@@ -1144,13 +1170,15 @@ void Window::reloadDisplayDriver() {
 	if (m_display) {
 		proxy = m_display->videoProxy();
 	}
-	m_display = std::unique_ptr<QGBA::Display>(Display::create(this));
+	m_display = std::unique_ptr<QGBA::Display>(Display::create(m_playerView->screen()));
 	if (!m_display) {
 		LOG(QT, ERROR) << tr("Failed to create an appropriate display device, falling back to software display. "
 		                     "Games may run slowly, especially with larger windows.");
 		Display::setDriver(Display::Driver::QT);
-		m_display = std::unique_ptr<Display>(Display::create(this));
+		m_display = std::unique_ptr<Display>(Display::create(m_playerView->screen()));
 	}
+	m_playerView->setDisplay(m_display.get());
+	m_display->setControllerOverlayEnabled(isFullScreen());
 #if defined(BUILD_GL) || defined(BUILD_GLES2)
 	m_shaderView.reset();
 	if (m_display->supportsShaders()) {
@@ -1163,13 +1191,11 @@ void Window::reloadDisplayDriver() {
 
 	m_display->setAIObjective(m_aiObjective);
 	connect(m_display.get(), &QGBA::Display::hideCursor, [this]() {
-		if (centralWidget() == m_display.get()) {
-			centralWidget()->setCursor(Qt::BlankCursor);
+		if (isFullScreen() && centralWidget() == m_playerView) {
+			m_display->setCursor(Qt::BlankCursor);
 		}
 	});
-	connect(m_display.get(), &QGBA::Display::showCursor, [this]() {
-		centralWidget()->unsetCursor();
-	});
+	connect(m_display.get(), &QGBA::Display::showCursor, [this]() { m_display->unsetCursor(); });
 
 	connect(m_display.get(), &QGBA::Display::contentSizeChanged, [this](const QSize& size) {
 		if (m_savedScale > 0 && !m_config->getOption("lockFrameSize").toInt()) {
@@ -1186,9 +1212,8 @@ void Window::reloadDisplayDriver() {
 
 	if (m_controller) {
 		attachDisplay();
-
-		attachWidget(m_display.get());
 	}
+	m_display->show();
 #ifdef M_CORE_GB
 	m_display->setMinimumSize(GB_VIDEO_HORIZONTAL_PIXELS, GB_VIDEO_VERTICAL_PIXELS);
 #elif defined(M_CORE_GBA)
@@ -1353,7 +1378,7 @@ void Window::openStateWindow(LoadSave ls) {
 	m_stateWindow = new LoadSaveState(m_controller);
 	connect(this, &Window::shutdown, m_stateWindow, &QWidget::close);
 	connect(m_stateWindow, &LoadSaveState::closed, [this]() {
-		attachWidget(m_display.get());
+		attachWidget(m_playerView);
 		m_stateWindow = nullptr;
 		QMetaObject::invokeMethod(this, "setFocus", Qt::QueuedConnection);
 	});
@@ -2144,22 +2169,31 @@ void Window::setupOptions() {
 }
 
 void Window::attachWidget(QWidget* widget) {
-	// Fix https://mgba.io/i/2885 -- seems like a Qt bug
-	if (m_display && widget != m_display.get()) {
-		m_display->hide();
+	if (centralWidget() == widget) {
+		return;
 	}
 	if (centralWidget() == m_gameLibrary && m_wasOpened && !isFullScreen() && !isMaximized()) {
 		m_config->setQtOption("gameLibrarySize", m_gameLibrary->size());
 	}
 	QWidget* previous = takeCentralWidget();
-	if (previous && previous != widget) {
+	if (previous) {
 		previous->hide();
+		if (previous == m_playerView) {
+			previous->setParent(this);
+		}
 	}
 	setCentralWidget(widget);
+	updatePlayerMode();
 	widget->show();
-	if (m_display && widget == m_display.get()) {
-		m_display->show();
+}
+
+void Window::updatePlayerMode() {
+	m_playerView->setFullscreen(isFullScreen());
+	if (m_display) {
+		m_display->setControllerOverlayEnabled(isFullScreen());
+		m_display->unsetCursor();
 	}
+	statusBar()->setVisible(isFullScreen() || centralWidget() != m_playerView);
 }
 
 void Window::detachWidget() {
@@ -2339,6 +2373,7 @@ void Window::setController(CoreController* controller) {
 	});
 
 	connect(m_controller.get(), &CoreController::started, this, &Window::gameStarted);
+	connect(m_controller.get(), &CoreController::effectiveKeysChanged, m_playerView, &PlayerView::setEffectiveKeys);
 	connect(m_controller.get(), &CoreController::started, GBAApp::app(), &GBAApp::suspendScreensaver);
 	connect(m_controller.get(), &CoreController::stopping, this, &Window::gameStopped);
 	connect(m_controller.get(), &CoreController::aiControlChanged, this, &Window::changeRenderer);

@@ -23,9 +23,10 @@ echo Choose your ROM folder once; Willow remembers it for future launches.
 echo The library scans subfolders and loads ZIP/7z games without manual extraction.
 echo Recognized games show their own title splash on the cartridge; artwork is cached after download.
 echo Select a game card and click Play, or double-click a card to start.
-echo Use File / Return to game library after saving your current game.
+echo Save in-game before selecting Games to return to the library.
+echo The windowed player uses Willow Mobile controls. Press Alt+Enter for the fullscreen display.
 echo Multi-agent MCP support remains available during gameplay.
-echo Changed emulator sources will be rebuilt automatically.
+echo Changed emulator sources will be rebuilt automatically, using every CPU core the machine's memory allows.
 echo To enable mgba in your terminal, run "Launch mGBA.cmd" --install-terminal-command.
 echo The mGBA Willow system tray icon shows when the iPhone link is ready.
 echo To add or update mGBA Willow in Windows Startup apps, run "Launch mGBA.cmd" --install-startup.

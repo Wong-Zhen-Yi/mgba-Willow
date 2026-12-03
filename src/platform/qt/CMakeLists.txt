@@ -163,6 +163,7 @@ set(SOURCE_FILES
 	OverrideView.cpp
 	PaletteView.cpp
 	PlacementControl.cpp
+	PlayerView.cpp
 	RegisterView.cpp
 	ReportView.cpp
 	ROMInfo.cpp
@@ -614,6 +615,10 @@ if(BUILD_SUITE OR BUILD_AI_TESTS)
 	target_link_libraries(test-qt-controllerpainter ${QT}::Gui)
 	add_test(platform-qt-controllerpainter test-qt-controllerpainter)
 	set_tests_properties(platform-qt-controllerpainter PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+	add_executable(test-qt-playerview test/playerview.cpp PlayerView.cpp)
+	target_link_libraries(test-qt-playerview ${QT}::Widgets)
+	add_test(platform-qt-playerview test-qt-playerview)
+	set_tests_properties(platform-qt-playerview PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 	add_executable(test-qt-mobilepairing test/mobilepairing.cpp MobilePairing.cpp)
 	target_link_libraries(test-qt-mobilepairing ${QT}::Widgets)
 	add_test(platform-qt-mobilepairing test-qt-mobilepairing)

@@ -24,12 +24,14 @@ public:
 	void setObjective(const QString& text);
 	void reset();
 	void setViewport(const QRect& viewport);
+	void setEnabled(bool enabled);
 	bool isVisible(const QSize& size) const;
 	void paint(QPainter* painter, const QSize& size);
 
 private:
 	using Clock = std::chrono::steady_clock;
 	mutable QMutex m_mutex;
+	bool m_enabled = true;
 	unsigned m_keys = 0;
 	std::array<Clock::time_point, 10> m_pressedUntil{};
 	QRect m_viewport;

@@ -45,5 +45,13 @@ int main(int argc, char** argv) {
 	CHECK(empty.copy(0, 970, 960, 30) == longText.copy(0, 970, 960, 30));
 	overlay.setObjective(QString());
 	CHECK(empty == render());
+	overlay.setEnabled(false);
+	CHECK(!overlay.isVisible(size));
+	QImage black(size, QImage::Format_ARGB32_Premultiplied);
+	black.fill(Qt::black);
+	CHECK(black == render());
+	overlay.setEnabled(true);
+	CHECK(overlay.isVisible(size));
+	CHECK(empty == render());
 	return 0;
 }

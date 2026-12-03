@@ -58,7 +58,7 @@ fail() {
 
 # Packages for Ubuntu 24.04+ and Debian 13+ (Qt 6).
 apt_packages=(
-	build-essential cmake ninja-build pkg-config git
+	build-essential cmake ninja-build pkg-config git ccache
 	qt6-base-dev qt6-multimedia-dev qt6-tools-dev qt6-tools-dev-tools qt6-l10n-tools
 	libgl-dev libsdl2-dev libepoxy-dev libzip-dev libpng-dev libsqlite3-dev liblua5.4-dev
 	libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev
@@ -127,13 +127,18 @@ else
 		echo "Setting up mGBA automatically. Keep this window open until the app starts."
 		install_build_tools
 		echo "[2/4] Configuring the build..."
+		# ccache makes rebuilds after a branch switch or a wiped build folder fast.
+		cc_launcher=$(command -v ccache || true)
+		launcher=(-DCMAKE_C_COMPILER_LAUNCHER="$cc_launcher" -DCMAKE_CXX_COMPILER_LAUNCHER="$cc_launcher")
 		cmake -S "$repo_root" -B "$build_dir" -G Ninja \
 			-DCMAKE_BUILD_TYPE=Release -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
 			-DBUILD_QT=ON -DBUILD_SDL=ON -DFORCE_QT_VERSION=6 \
-			-DBUILD_SHARED=ON -DBUILD_STATIC=OFF || fail "CMake configuration failed. See the details above."
+			-DBUILD_SHARED=ON -DBUILD_STATIC=OFF "${launcher[@]}" || fail "CMake configuration failed. See the details above."
 		echo "[3/4] Building mGBA from this checkout..."
+		# Use every core, but keep about 1 GiB of RAM per compiler so small machines stay usable.
 		jobs=$(nproc)
-		((jobs > 8)) && jobs=8
+		mem_gib=$(awk '/^MemTotal:/ { print int($2 / 1048576) }' /proc/meminfo 2>/dev/null || echo 0)
+		((mem_gib >= 2 && jobs > mem_gib)) && jobs=$mem_gib
 		cmake --build "$build_dir" --target mgba-qt --parallel "$jobs" || fail "The build failed. See the details above."
 		[[ -x $app_path ]] || fail "The build finished without producing the Linux app."
 	fi

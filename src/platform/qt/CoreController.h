@@ -153,6 +153,7 @@ public:
 	uint64_t frameCounter() const { return m_frameCounter; }
 	void setAIControl(bool enabled);
 	void setMobileKeys(unsigned keys);
+	void setScreenKeys(unsigned keys);
 	void releaseMobileKeys();
 	void setMobileSpeed(int multiplier);
 	bool aiControl() const { return m_aiControl; }
@@ -327,6 +328,8 @@ private:
 	std::atomic<unsigned> m_humanKeys{0};
 	unsigned m_mobileKeys = 0;
 	unsigned m_mobileTapKeys = 0;
+	unsigned m_screenKeys = 0;
+	unsigned m_screenTapKeys = 0;
 	int m_mobileSpeed = 0;
 	unsigned m_effectiveKeys = 0; // Protected by m_actionMutex
 	float m_aiSpeed = 4.f;

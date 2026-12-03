@@ -275,8 +275,19 @@ endif()
 list(APPEND OS_LIB ${M_LIBRARY})
 
 if(APPLE OR CMAKE_C_COMPILER_ID STREQUAL "GNU" AND BUILD_LTO)
-	set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} -flto")
-	set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} -flto")
+	set(LTO_FLAG -flto)
+	# Plain -flto runs every LTRANS partition serially at link time (over a
+	# minute per binary). GCC 10+ can spread them over all cores, which its
+	# lto-wrapper does by running make, so only ask for that when make exists.
+	if(CMAKE_C_COMPILER_ID STREQUAL "GNU" AND NOT CMAKE_C_COMPILER_VERSION VERSION_LESS "10" AND NOT WIN32)
+		find_program(LTO_MAKE_PROGRAM make)
+		mark_as_advanced(LTO_MAKE_PROGRAM)
+		if(LTO_MAKE_PROGRAM)
+			set(LTO_FLAG -flto=auto)
+		endif()
+	endif()
+	set(CMAKE_C_FLAGS_RELEASE "${CMAKE_C_FLAGS_RELEASE} ${LTO_FLAG}")
+	set(CMAKE_CXX_FLAGS_RELEASE "${CMAKE_CXX_FLAGS_RELEASE} ${LTO_FLAG}")
 endif()
 
 if(CMAKE_C_COMPILER_ID STREQUAL "GNU" OR CMAKE_C_COMPILER_ID STREQUAL "Clang" OR CMAKE_C_COMPILER_ID STREQUAL "AppleClang")

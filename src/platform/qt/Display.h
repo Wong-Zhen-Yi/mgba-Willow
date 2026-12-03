@@ -90,6 +90,7 @@ public slots:
 
 	void showMessage(const QString& message);
 	void showAIInteraction(const QString& text) { m_controllerPainter.addAIInteraction(text); forceDraw(); }
+	void setControllerOverlayEnabled(bool enabled) { m_controllerPainter.setEnabled(enabled); }
 	void setAIObjective(const QString& text) {
 		m_controllerPainter.setObjective(text);
 		forceDraw();

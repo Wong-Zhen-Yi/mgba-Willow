@@ -45,10 +45,15 @@ void ControllerPainter::setViewport(const QRect& viewport) {
 	m_viewport = viewport;
 }
 
+void ControllerPainter::setEnabled(bool enabled) {
+	QMutexLocker lock(&m_mutex);
+	m_enabled = enabled;
+}
+
 bool ControllerPainter::isVisible(const QSize& size) const {
 	QMutexLocker lock(&m_mutex);
-	return m_viewport.isValid() && size.width() >= 240 &&
-		(m_viewport.top() >= 64 || size.height() - m_viewport.bottom() - 1 >= 64);
+	return m_enabled && m_viewport.isValid() && size.width() >= 240 &&
+	    (m_viewport.top() >= 64 || size.height() - m_viewport.bottom() - 1 >= 64);
 }
 
 void ControllerPainter::paint(QPainter* painter, const QSize& size) {
@@ -58,6 +63,9 @@ void ControllerPainter::paint(QPainter* painter, const QSize& size) {
 	QString objective;
 	{
 		QMutexLocker lock(&m_mutex);
+		if (!m_enabled) {
+			return;
+		}
 		keys = m_keys;
 		viewport = m_viewport;
 		interactions = m_aiInteractions;

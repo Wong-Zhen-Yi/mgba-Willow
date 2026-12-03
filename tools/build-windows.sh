@@ -13,7 +13,9 @@ cmake -S "$source_dir" -B "$build_dir" -G Ninja \
     "-DCMAKE_RC_FLAGS=--preprocessor=gcc --preprocessor-arg=-E --preprocessor-arg=-xc --preprocessor-arg=-DRC_INVOKED" \
     -DBUILD_QT=ON -DBUILD_SDL=ON -DFORCE_QT_VERSION=6 \
     -DBUILD_STATIC=ON -DBUILD_SHARED=OFF
-# Limit parallelism to keep first-time builds usable on smaller machines.
+# Use every core, but keep about 1 GiB of RAM per compiler so smaller
+# machines stay usable during first-time builds.
 jobs=$(nproc)
-if (( jobs > 4 )); then jobs=4; fi
+mem_gib=$(awk '/^MemTotal:/ { print int($2 / 1048576) }' /proc/meminfo 2>/dev/null || echo 0)
+if (( mem_gib >= 2 && jobs > mem_gib )); then jobs=$mem_gib; fi
 cmake --build "$build_dir" --target mgba-qt --parallel "$jobs"

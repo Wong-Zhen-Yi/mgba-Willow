@@ -584,6 +584,12 @@ void CoreController::setMobileKeys(unsigned keys) {
 	m_mobileKeys = keys;
 }
 
+void CoreController::setScreenKeys(unsigned keys) {
+	QMutexLocker locker(&m_actionMutex);
+	m_screenTapKeys |= keys & ~m_screenKeys;
+	m_screenKeys = keys;
+}
+
 void CoreController::releaseMobileKeys() {
 	QMutexLocker locker(&m_actionMutex);
 	m_mobileKeys = 0;
@@ -1374,6 +1380,9 @@ void CoreController::updateKeys() {
 	// Preserve the ordinary scripting input path outside AI control. During
 	// shared control, previous effective keys must not feed back as human keys.
 	if (!m_aiControl) human |= m_threadContext.core->getKeys(m_threadContext.core) & ~m_removedKeys;
+	const unsigned screen = m_screenKeys | m_screenTapKeys;
+	m_screenTapKeys = 0;
+	human = AIGameplay::mergeKeys(human, screen);
 	const unsigned mobile = m_mobileKeys | m_mobileTapKeys;
 	m_mobileTapKeys = 0;
 	if (mobile)
@@ -1385,7 +1394,7 @@ void CoreController::updateKeys() {
 		m_aiActionEnd = m_frameCounter.load();
 		QMetaObject::invokeMethod(this, "aiActionFinished", Qt::QueuedConnection);
 	}
-	m_removedKeys = polledKeys | mobile;
+	m_removedKeys = polledKeys | mobile | screen;
 	const unsigned effective = AIGameplay::mergeKeys(human, m_aiKeys);
 	m_threadContext.core->setKeys(m_threadContext.core, effective);
 	if (effective != m_effectiveKeys) {
