@@ -545,7 +545,10 @@ void AIController::release(const QString& reason) {
 	m_coreConnections.clear();
 	if (m_core) m_core->setAIControl(false);
 	m_core.reset();
+	const auto clients = m_clients;
 	m_clients.clear();
+	// Let idle clients detect a reset or unload before their next tool call.
+	for (auto socket : clients) socket->disconnectFromServer();
 	m_movement.clear();
 	m_actionOwner.clear();
 	m_status->setText(tr("MCP: %1").arg(reason));

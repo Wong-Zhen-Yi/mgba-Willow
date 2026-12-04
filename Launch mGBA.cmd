@@ -26,6 +26,7 @@ echo Select a game card and click Play, or double-click a card to start.
 echo Save in-game before selecting Games to return to the library.
 echo The windowed player uses Willow Mobile controls. Press Alt+Enter for the fullscreen display.
 echo Multi-agent MCP support remains available during gameplay.
+echo For CLI-Anything controls, see agent-harness\cli_anything\mgba_willow\README.md.
 echo Changed emulator sources will be rebuilt automatically, using every CPU core the machine's memory allows.
 echo To enable mgba in your terminal, run "Launch mGBA.cmd" --install-terminal-command.
 echo The mGBA Willow system tray icon shows when the iPhone link is ready.
