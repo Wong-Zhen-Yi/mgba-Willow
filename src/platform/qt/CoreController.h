@@ -96,6 +96,7 @@ public:
 	void setPath(const QString& path, const QString& base = {});
 	QString path() const { return m_path; }
 	QString baseDirectory() const { return m_baseDirectory; }
+	QString romFilePath() const;
 	QString savePath() const { return m_savePath; }
 
 	const mColor* drawContext();

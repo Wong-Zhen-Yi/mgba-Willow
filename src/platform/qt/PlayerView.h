@@ -5,6 +5,7 @@
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 #pragma once
 
+#include <QPair>
 #include <QWidget>
 
 #include <array>
@@ -26,6 +27,7 @@ public:
 	QWidget* screen() const { return m_screen; }
 	void setDisplay(QWidget* display);
 	void setLayoutMode(const QString& layout);
+	void setDeckGames(const QList<QPair<QString, QString>>& games);
 	void setFullscreen(bool fullscreen);
 	QSize chromeSize() const;
 	void setGameTitle(const QString& title);
@@ -38,6 +40,7 @@ public:
 signals:
 	void gamesRequested();
 	void layoutModeChanged(const QString& layout);
+	void deckGameRequested(const QString& id);
 	void settingsRequested();
 	void autoPlayRequested();
 	void pauseRequested(bool paused);
@@ -55,6 +58,7 @@ private:
 	QBoxLayout* m_bodyLayout;
 	QVBoxLayout* m_controlsLayout;
 	QComboBox* m_layoutPicker;
+	QComboBox* m_deckGames;
 	QWidget* m_header;
 	QWidget* m_screen;
 	QWidget* m_statusRow;

@@ -246,8 +246,9 @@ void MobilePairing::start(bool connectTailscale) {
 	m_start->setEnabled(false);
 	m_stop->setEnabled(true);
 	QStringList arguments { script, QString::number(QCoreApplication::applicationPid()), tailscale };
-	if (connectTailscale)
+	if (connectTailscale) {
 		arguments.append("--connect-tailscale");
+	}
 	m_process.start(node, arguments);
 }
 

@@ -14,6 +14,7 @@ The Qt frontend opens to Willow’s **Game library**. Choose **Library** for cov
 with a game preview. Willow remembers the layout. Click
 **Choose folder** once to select your ROM directory; the location is saved
 immediately and restored on future launches. Games in subfolders are included.
+In Deck, open **On the shelf** to browse other games beside the player.
 Search by filename, select a card and click **Play game**, or double-click a
 card / press Enter to start. **Refresh** picks up added or removed ROMs, and
 **Choose folder** changes the saved location. ROMs are not moved or copied.

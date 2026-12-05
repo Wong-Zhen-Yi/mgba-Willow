@@ -51,6 +51,7 @@ public:
 	static QString gameId(const QString& path);
 
 	QList<Entry> entries() const;
+	QString gamePath(const QString& id) const;
 	QImage artwork(const QString& id, int width) const;
 	bool scanning() const { return bool(m_scanner); }
 	// Emits gameSelected for a listed game that still exists on disk.

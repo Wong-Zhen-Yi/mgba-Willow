@@ -151,10 +151,24 @@ PlayerView::PlayerView(QWidget* parent)
 	m_controlsLayout->setSpacing(8);
 	m_controlsLayout->addLayout(centeredRow(m_statusRow));
 	m_controlsLayout->addLayout(centeredRow(m_gamepad));
+	m_deckGames = new QComboBox(this);
+	m_deckGames->setAccessibleName(tr("On the shelf"));
+	m_deckGames->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+	m_deckGames->setMinimumContentsLength(14);
+	m_deckGames->setMaximumWidth(284);
+	connect(m_deckGames, qOverload<int>(&QComboBox::activated), this, [this](int index) {
+		const auto id = m_deckGames->itemData(index).toString();
+		m_deckGames->setCurrentIndex(0);
+		if (!id.isEmpty()) {
+			emit deckGameRequested(id);
+		}
+	});
+	m_controlsLayout->addLayout(centeredRow(m_deckGames));
 	m_bodyLayout->addWidget(m_screen, 1);
 	m_bodyLayout->addLayout(m_controlsLayout);
 	m_layout->addLayout(centeredRow(m_header));
 	m_layout->addLayout(m_bodyLayout, 1);
+	setDeckGames({});
 	setLayoutMode(WillowLayout::Library);
 }
 
@@ -182,6 +196,7 @@ void PlayerView::setDisplay(QWidget* display) {
 void PlayerView::setLayoutMode(const QString& layout) {
 	m_layoutPicker->setCurrentIndex(qMax(0, m_layoutPicker->findData(layout)));
 	m_deck = m_layoutPicker->currentData().toString() == WillowLayout::Deck;
+	m_deckGames->setVisible(m_deck && !m_fullscreen);
 	m_bodyLayout->setDirection(m_deck ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
 	m_bodyLayout->setAlignment(m_controlsLayout, m_deck ? Qt::AlignTop : Qt::Alignment());
 	m_header->setMaximumWidth(m_deck ? QWIDGETSIZE_MAX : 480);
@@ -189,6 +204,15 @@ void PlayerView::setLayoutMode(const QString& layout) {
 		widget->setMinimumWidth(m_deck ? 284 : 0);
 		widget->setMaximumWidth(m_deck ? 284 : 480);
 	}
+}
+
+void PlayerView::setDeckGames(const QList<QPair<QString, QString>>& games) {
+	m_deckGames->clear();
+	m_deckGames->addItem(tr("On the shelf"));
+	for (const auto& game : games) {
+		m_deckGames->addItem(game.second, game.first);
+	}
+	m_deckGames->setEnabled(!games.isEmpty());
 }
 
 void PlayerView::setFullscreen(bool fullscreen) {
@@ -200,6 +224,7 @@ void PlayerView::setFullscreen(bool fullscreen) {
 	for (auto* widget : { m_header, m_statusRow, m_gamepad }) {
 		widget->setVisible(!fullscreen);
 	}
+	m_deckGames->setVisible(m_deck && !fullscreen);
 	m_layout->setContentsMargins(fullscreen ? QMargins() : QMargins(16, 14, 16, 16));
 	m_layout->setSpacing(fullscreen ? 0 : 8);
 	m_bodyLayout->setSpacing(fullscreen ? 0 : 8);

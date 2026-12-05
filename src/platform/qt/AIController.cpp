@@ -201,7 +201,7 @@ void AIController::mobileRequest(QLocalSocket* socket, const QJsonValue& id, con
 		      { { "games", games },
 		        { "scanning", library->scanning() },
 		        { "folder", !library->folder().isEmpty() },
-		        { "current_id", core ? GameLibrary::gameId(core->path()) : QString() } },
+		        { "current_id", core ? GameLibrary::gameId(core->romFilePath()) : QString() } },
 		      { }, false);
 		return;
 	}
@@ -226,7 +226,7 @@ void AIController::mobileRequest(QLocalSocket* socket, const QJsonValue& id, con
 	if (method == "mobile_launch") {
 		const auto game = args.value("id").toString();
 		if (auto core = m_window->controller()) {
-			if (GameLibrary::gameId(core->path()) == game) {
+			if (GameLibrary::gameId(core->romFilePath()) == game) {
 				reply(socket, id, mobileSession(), {}, false);
 				return;
 			}

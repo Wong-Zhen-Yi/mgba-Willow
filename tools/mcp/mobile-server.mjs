@@ -173,7 +173,7 @@ export async function createMobileServer({ origin, token, pid, directory }) {
         }
         return;
       }
-      if (message.type === 'library' && !browsing && !bridge) {
+      if (message.type === 'library' && !browsing) {
         browsing = true;
         try {
           let best;
@@ -195,7 +195,7 @@ export async function createMobileServer({ origin, token, pid, directory }) {
               { game_id: session.game_id, title: session.title, platform: session.platform } : null,
           });
         } catch {
-          send({ type: 'error', message: 'Could not reach Willow on the PC. Keep AI → MCP Enabled checked.' });
+          send({ type: 'library-error', message: 'Could not reach Willow on the PC. Keep AI → MCP Enabled checked.' });
         } finally {
           browsing = false;
         }

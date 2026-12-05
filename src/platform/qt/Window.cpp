@@ -148,8 +148,9 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 		m_playerView->setLayoutMode(layout);
 		m_config->setQtOption(WillowLayout::Setting, layout);
 		m_config->write();
-		if (centralWidget() == m_playerView && frameSize.isValid() && !isMaximized() && !isFullScreen())
+		if (centralWidget() == m_playerView && !frameSize.isEmpty() && !isMaximized() && !isFullScreen()) {
 			resizeFrame(frameSize);
+		}
 	};
 	connect(m_gameLibrary, &GameLibrary::layoutModeChanged, this, changeLayout);
 	connect(m_playerView, &PlayerView::layoutModeChanged, this, changeLayout);
@@ -160,6 +161,7 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 		// Persist immediately, not only when the emulator shuts down cleanly.
 		m_config->write();
 	});
+	connect(m_gameLibrary, &GameLibrary::scanFinished, this, &Window::updateDeckGames);
 	connect(m_gameLibrary, &GameLibrary::gameSelected, this, [this](const QString& path) {
 		if (!m_controller) {
 			setController(m_manager->loadGame(path));
@@ -242,6 +244,27 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 	connect(m_playerView, &PlayerView::settingsRequested, this, [this]() { openSettingsWindow(); });
 	connect(m_playerView, &PlayerView::gamesRequested, this,
 	        [this]() { m_actions.getAction("gameLibrary")->trigger(); });
+	connect(m_playerView, &PlayerView::deckGameRequested, this, [this](const QString& id) {
+		const auto previous = m_controller;
+		if (!previous) {
+			return;
+		}
+		QMessageBox confirm(QMessageBox::Question, tr("Switch game?"),
+		                    tr("Switching closes the current game. Save in-game before you switch."),
+		                    QMessageBox::Cancel, this);
+		const auto* switchGame = confirm.addButton(tr("Switch game"), QMessageBox::AcceptRole);
+		confirm.setDefaultButton(QMessageBox::Cancel);
+		confirm.exec();
+		if (confirm.clickedButton() != switchGame || m_controller != previous) {
+			return;
+		}
+		const auto path = m_gameLibrary->gamePath(id);
+		if (!path.isEmpty() && QFileInfo(path).isFile()) {
+			setController(m_manager->loadGame(path));
+		} else {
+			m_gameLibrary->refresh();
+		}
+	});
 	auto autoPlay = m_actions.getAction("autoPlay");
 	connect(m_playerView, &PlayerView::autoPlayRequested, this,
 	        [autoPlay]() { autoPlay->trigger(!autoPlay->isActive()); });
@@ -1009,6 +1032,7 @@ void Window::gameStarted() {
 	m_playerView->setGameTitle(m_controller->title());
 	m_playerView->setPaused(m_controller->isPaused());
 	m_playerView->setEffectiveKeys(0);
+	updateDeckGames();
 	const QSize frameSize = m_savedSize.isValid() ? m_savedSize : m_initialSize;
 	attachWidget(m_playerView);
 	if (!isMaximized() && frameSize.isValid()) {
@@ -2213,6 +2237,21 @@ void Window::updatePlayerMode() {
 		m_display->unsetCursor();
 	}
 	statusBar()->setVisible(isFullScreen() || centralWidget() != m_playerView);
+}
+
+void Window::updateDeckGames() {
+	if (!m_controller) {
+		m_playerView->setDeckGames({});
+		return;
+	}
+	const auto current = GameLibrary::gameId(m_controller->romFilePath());
+	QList<QPair<QString, QString>> games;
+	for (const auto& entry : m_gameLibrary->entries()) {
+		if (entry.id != current) {
+			games.append(qMakePair(entry.id, entry.title));
+		}
+	}
+	m_playerView->setDeckGames(games);
 }
 
 void Window::detachWidget() {

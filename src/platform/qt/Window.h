@@ -187,6 +187,7 @@ private:
 	void attachWidget(QWidget* widget);
 	void detachWidget();
 	void updatePlayerMode();
+	void updateDeckGames();
 
 	void appendMRU(const QString& fname);
 	void clearMRU();

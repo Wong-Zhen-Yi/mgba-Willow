@@ -296,6 +296,24 @@ body[data-layout="deck"] .dpad-center { background: var(--dark); }
 }
 .actions button:first-child { margin-top: 30px; }
 
+.deck-shelf { display: none; }
+body[data-layout="deck"][data-page="play"] .deck-shelf {
+  display: block;
+  min-width: 0;
+  margin-top: 8px;
+}
+.deck-shelf summary {
+  min-height: 44px;
+  padding: 11px;
+  cursor: pointer;
+}
+.deck-shelf summary:focus-visible { outline: 2px solid var(--accent); }
+.deck-shelf p { margin: 0 0 6px; color: var(--muted); overflow-wrap: anywhere; }
+.deck-shelf p:empty { display: none; }
+.deck-shelf ul { display: flex; gap: 6px; overflow-x: auto; margin: 0; padding: 4px; list-style: none; }
+.deck-shelf li { flex: 0 0 auto; max-width: 85%; }
+.deck-shelf button { text-align: left; overflow-wrap: anywhere; }
+
 @media (orientation: portrait), (max-width: 559px) {
   .screen {
     width: min(100%, max(144px, calc((100dvh - var(--pad-top) - var(--pad-bottom) - 196px - 3 * var(--arm)) * 1.5)));
@@ -357,8 +375,8 @@ body[data-layout="deck"] .dpad-center { background: var(--dark); }
 /* On a wide phone or tablet, Deck puts the controls beside the screen. */
 @media (orientation: landscape) and (min-width: 720px) {
   body[data-layout="deck"][data-page="play"] main {
-    grid-template: auto / minmax(0, 1fr) minmax(254px, .48fr);
-    grid-template-areas: "display controls";
+    grid-template: auto 1fr / minmax(0, 1fr) minmax(calc(3 * var(--arm) + 2 * var(--face) + 3rem), .48fr);
+    grid-template-areas: "display controls" "display shelf";
     align-items: start;
     align-content: center;
     max-width: 1050px;
@@ -368,9 +386,8 @@ body[data-layout="deck"] .dpad-center { background: var(--dark); }
     grid-area: controls;
     width: 100%;
     margin: 0;
-    --arm: 44px;
-    --face: 44px;
   }
+  body[data-layout="deck"][data-page="play"] .deck-shelf { grid-area: shelf; width: 100%; margin: 0; }
   body[data-layout="deck"][data-page="play"] .primary { display: flex; gap: 6px; }
   body[data-layout="deck"][data-page="play"] .actions { gap: 5px; }
 }

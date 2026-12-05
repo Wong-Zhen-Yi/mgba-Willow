@@ -321,8 +321,9 @@ GameLibrary::GameLibrary(QWidget* parent)
 	connect(m_search, &QLineEdit::textChanged, this, &GameLibrary::filterGames);
 	connect(m_games, &QListWidget::itemSelectionChanged, this, &GameLibrary::updateStatus);
 	connect(m_games, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) {
-		if (!item->isHidden())
+		if (!item->isHidden()) {
 			launchSelected();
+		}
 	});
 	connect(m_play, &QPushButton::clicked, this, &GameLibrary::launchSelected);
 	connect(&m_scanTimer, &QTimer::timeout, this, &GameLibrary::scanBatch);
@@ -378,17 +379,21 @@ void GameLibrary::setRecentGame(const QString& path) {
 
 QListWidgetItem* GameLibrary::featuredGame() const {
 	auto* selected = m_games->selectedItems().value(0, nullptr);
-	if (selected && !selected->isHidden())
+	if (selected && !selected->isHidden()) {
 		return selected;
+	}
 	QListWidgetItem* first = nullptr;
 	for (int i = 0; i < m_games->count(); ++i) {
 		auto* item = m_games->item(i);
-		if (item->isHidden())
+		if (item->isHidden()) {
 			continue;
-		if (!first)
+		}
+		if (!first) {
 			first = item;
-		if (!m_recentGame.isEmpty() && item->data(PathRole).toString() == m_recentGame)
+		}
+		if (!m_recentGame.isEmpty() && item->data(PathRole).toString() == m_recentGame) {
 			return item;
+		}
 	}
 	return first;
 }
@@ -396,10 +401,13 @@ QListWidgetItem* GameLibrary::featuredGame() const {
 void GameLibrary::updateFeaturedGame(QListWidgetItem* item) {
 	m_feature->setVisible(item != nullptr);
 	m_play->setEnabled(item != nullptr);
-	if (!item)
+	if (!item) {
 		return;
+	}
 	m_featureTitle->setText(item->text());
 	m_featureTitle->setToolTip(item->text());
+	const bool shelf = m_layoutPicker->currentData().toString() == WillowLayout::Shelf;
+	m_featureTitle->setMinimumHeight(shelf ? m_featureTitle->heightForWidth(m_featureArt->width()) : 0);
 	const bool recent = !m_recentGame.isEmpty() && item->data(PathRole).toString() == m_recentGame;
 	const auto platform = item->data(GamePlatformRole).toString();
 	m_featureDetails->setText(recent ? tr("%1 · Recently played").arg(platform) : platform);
@@ -407,8 +415,9 @@ void GameLibrary::updateFeaturedGame(QListWidgetItem* item) {
 	const auto art = qvariant_cast<QPixmap>(item->data(Qt::DecorationRole));
 	m_featureArt->setPixmap(
 	    art.isNull() ? QPixmap() : art.scaled(m_featureArt->size(), Qt::KeepAspectRatio, Qt::FastTransformation));
-	if (art.isNull())
+	if (art.isNull()) {
 		m_featureArt->setText(platform);
+	}
 }
 
 void GameLibrary::refresh() {
@@ -600,17 +609,25 @@ QImage GameLibrary::artwork(const QString& id, int width) const {
 	return { };
 }
 
-bool GameLibrary::launch(const QString& id) {
+QString GameLibrary::gamePath(const QString& id) const {
 	for (int i = 0; i < m_games->count(); ++i) {
 		const auto path = m_games->item(i)->data(PathRole).toString();
-		if (gameId(path) != id)
-			continue;
-		if (!QFileInfo(path).isFile()) {
-			refresh();
-			return false;
+		if (gameId(path) == id) {
+			return path;
 		}
-		emit gameSelected(path);
-		return true;
 	}
-	return false;
+	return {};
+}
+
+bool GameLibrary::launch(const QString& id) {
+	const auto path = gamePath(id);
+	if (path.isEmpty()) {
+		return false;
+	}
+	if (!QFileInfo(path).isFile()) {
+		refresh();
+		return false;
+	}
+	emit gameSelected(path);
+	return true;
 }

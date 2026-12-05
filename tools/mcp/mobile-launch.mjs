@@ -222,7 +222,8 @@ try {
   if (status.BackendState === 'Stopped' && connectionOption === '--connect-tailscale') {
     report('progress', { message: 'Connecting Tailscale on this PC…' });
     try {
-      await exec(tailscale, ['up', '--timeout=10s'], { windowsHide: true, timeout: 12000, signal: setup.signal });
+      // Bare "up" reconnects with the client's existing preferences.
+      await exec(tailscale, ['up'], { windowsHide: true, timeout: 12000, signal: setup.signal });
     } catch {
       // Inspect the resulting state even if the command timed out or requires sign-in.
     }

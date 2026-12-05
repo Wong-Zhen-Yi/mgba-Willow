@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
-import { copyFile, mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { copyFile, mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
@@ -27,7 +27,8 @@ for (const [name, renderer, scale, width, height] of [
     t.after(() => rm(root, { recursive: true, force: true }));
     const rom = path.join(root, 'fixture.gba');
     const config = path.join(root, 'config');
-    await mkdir(config);
+    await mkdir(path.join(config, 'mgba'), { recursive: true });
+    await writeFile(path.join(config, 'mgba', 'qt.ini'), `[General]\nromLibraryFolder=${root}\n`);
     await copyFile(fixture, rom);
     const overrides = {
       hwaccelVideo: renderer === 'opengl' ? 1 : 0,
@@ -78,6 +79,9 @@ for (const [name, renderer, scale, width, height] of [
       }
       assert.ok(session?.started && session.frame >= 12, stderr || 'Disposable game did not start');
       assert.equal(session.renderer, renderer);
+      const library = await bridge.request('mobile_library');
+      assert.ok(library.current_id);
+      assert.equal(library.games.find(game => game.title === 'fixture')?.id, library.current_id);
       await bridge.request('mobile_connect', { game_id: session.game_id });
       const result = await bridge.request('mobile_frame');
       assert.ok(result.png, result.frame_error || 'Missing PNG');

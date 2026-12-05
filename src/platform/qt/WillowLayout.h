@@ -3,17 +3,19 @@
  * This Source Code Form is subject to the terms of the Mozilla Public
  * License, v. 2.0. If a copy of the MPL was not distributed with this
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
-#pragma once
+#ifndef QGBA_WILLOW_LAYOUT_H
+#define QGBA_WILLOW_LAYOUT_H
 
 #include <QComboBox>
 #include <QCoreApplication>
 
-namespace QGBA::WillowLayout {
+namespace QGBA {
+namespace WillowLayout {
 
-inline constexpr char Setting[] = "willowLayout";
-inline constexpr char Library[] = "library";
-inline constexpr char Deck[] = "deck";
-inline constexpr char Shelf[] = "shelf";
+constexpr char Setting[] = "willowLayout";
+constexpr char Library[] = "library";
+constexpr char Deck[] = "deck";
+constexpr char Shelf[] = "shelf";
 
 inline QComboBox* makePicker(QWidget* parent) {
 	auto* picker = new QComboBox(parent);
@@ -26,3 +28,6 @@ inline QComboBox* makePicker(QWidget* parent) {
 }
 
 }
+}
+
+#endif

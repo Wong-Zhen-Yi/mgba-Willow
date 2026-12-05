@@ -50,6 +50,9 @@ test('a paired mobile controller streams frames and controls input, speed and Lu
         let error;
         switch (request.method) {
           case 'mobile_session': result = game; break;
+          case 'mobile_library':
+            result = { folder: true, current_id: 'b'.repeat(20), games: [{ id: 'c'.repeat(20), title: 'Another game' }] };
+            break;
           case 'mobile_connect':
             attached = request.args.game_id === gameId;
             if (attached) result = { ...game, autoplay, autoplay_models: models, speed: 0 };
@@ -171,6 +174,10 @@ test('a paired mobile controller streams frames and controls input, speed and Lu
   const keys = new Promise(resolve => { observeKeys = resolve; });
   send({ type: 'keys', keys: 65 });
   assert.equal(await keys, 65);
+
+  const shelf = read('library');
+  send({ type: 'library' });
+  assert.equal((await shelf).games[0].title, 'Another game');
 
   send({ type: 'speed', multiplier: '4' });
   send({ type: 'speed', multiplier: 3 });

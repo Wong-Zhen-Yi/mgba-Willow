@@ -41,7 +41,8 @@ Audio plays on the PC.
 If a game is already running on the PC, it appears at the top under **Playing
 on PC**. Tap **Continue** to control it. The phone never closes a running game,
 because it may have unsaved progress. To switch games, save on the PC and
-return to the game library there first.
+return to the game library there first. Deck’s **On the shelf** list lets you
+browse other games while you play.
 
 Tap **Pause** or **Resume** to control the running game. Tap **Auto Play** to let Codex play. It uses the model chosen in
 **Settings → Auto Play → Model** on the phone. **PC default** (the starting

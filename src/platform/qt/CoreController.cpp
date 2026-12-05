@@ -14,6 +14,8 @@
 
 #include <QAbstractButton>
 #include <QDateTime>
+#include <QDir>
+#include <QFileInfo>
 #include <QMessageBox>
 #include <QMutexLocker>
 
@@ -243,6 +245,16 @@ CoreController::~CoreController() {
 void CoreController::setPath(const QString& path, const QString& base) {
 	m_path = path;
 	m_baseDirectory = base;
+}
+
+QString CoreController::romFilePath() const {
+	if (m_path.isEmpty() || m_baseDirectory.isEmpty()) {
+		return m_path;
+	}
+	if (QFileInfo(m_baseDirectory).isFile()) {
+		return m_baseDirectory;
+	}
+	return QDir(m_baseDirectory).filePath(m_path);
 }
 
 const mColor* CoreController::drawContext() {

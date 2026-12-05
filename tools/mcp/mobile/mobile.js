@@ -25,6 +25,9 @@ const screenFilter = byId('screen-filter');
 const controlSize = byId('control-size');
 const keepAwake = byId('keep-awake');
 const gamepad = document.querySelector('.gamepad');
+const deckShelf = byId('deck-shelf');
+const deckGames = byId('deck-games');
+const deckShelfStatus = byId('deck-shelf-status');
 const directions = gamepad.querySelector('.directions');
 const buttons = [...gamepad.querySelectorAll('button')];
 const pointers = new Map();
@@ -94,6 +97,7 @@ function applyLook() {
 }
 function applyLayout() {
   document.body.dataset.layout = layoutMode.value;
+  if (layoutMode.value !== 'deck') deckShelf.open = false;
 }
 loadSetting(layoutMode, 'willow-layout');
 loadSetting(videoMode, 'willow-video-mode');
@@ -239,13 +243,38 @@ function renderLibrary(message) {
     libraryKey = key;
     library.replaceChildren(...games.map(gameCard));
   }
+  if (deckShelf.open && attached) renderDeckShelf();
   filterLibrary();
-  requestArtwork();
+  if (document.body.dataset.page === 'picker') requestArtwork();
   if (initialLibrary) {
     initialLibrary = false;
     if (layoutMode.value === 'deck' && running && settingsPage.hidden && !document.hidden) resume.click();
   }
 }
+
+function renderDeckShelf() {
+  const others = games.filter(game => game.id !== currentId);
+  deckShelfStatus.textContent = others.length ? '' : 'No other games in the PC library.';
+  deckGames.replaceChildren(...others.map(game => {
+    const item = document.createElement('li');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.textContent = game.title;
+    button.onclick = () => {
+      deckShelfStatus.textContent =
+        `To play ${game.title}, save the current game on the PC and return to its game library first.`;
+    };
+    item.append(button);
+    return item;
+  }));
+}
+
+deckShelf.ontoggle = () => {
+  if (!deckShelf.open) return;
+  deckShelfStatus.textContent = attached ? 'Loading games…' : 'Waiting for Willow…';
+  deckGames.replaceChildren();
+  if (attached) send({ type: 'library' });
+};
 
 function requestArtwork() {
   if (artBusy || !sessionId) return;
@@ -350,6 +379,7 @@ function clearGame() {
   clearTimeout(pauseTimeout);
   pauseGame.disabled = true;
   pauseGame.textContent = 'Pause';
+  deckShelf.open = false;
   attaching = false;
   autoPlayState = undefined;
   autoPlayPending = undefined;
@@ -418,7 +448,7 @@ function setSpeed(speed) {
 
 function renderPlayerStatus() {
   const { label, detail, error } = playback.describe();
-  const connection = paused ? 'Paused on PC. Resume in mGBA to play.' : label;
+  const connection = paused ? 'Paused on PC. Tap Resume to play.' : label;
   const message = autoPlayState?.message;
   const gameStatus = message ? (paused ? `${connection} ${message}` : message) : connection;
   showPlayerStatus(error || gameStatus, Boolean(error || message || paused));
@@ -599,6 +629,10 @@ function handle(message) {
     case 'library':
       renderLibrary(message);
       break;
+    case 'library-error':
+      if (document.body.dataset.page === 'picker') setPickerStatus(message.message, true);
+      else if (deckShelf.open) deckShelfStatus.textContent = message.message;
+      break;
     case 'artwork':
       showArtwork(message);
       break;
@@ -623,6 +657,7 @@ function handle(message) {
         break;
       }
       attached = true;
+      if (deckShelf.open) send({ type: 'library' });
       attaching = false;
       autoPlayState = message.autoplay;
       autoPlayModels = message.autoplay_models ?? [];

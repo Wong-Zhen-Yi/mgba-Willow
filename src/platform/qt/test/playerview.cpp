@@ -6,6 +6,7 @@
 #include "../PlayerView.h"
 
 #include <QApplication>
+#include <QComboBox>
 #include <QMouseEvent>
 #include <QPushButton>
 
@@ -92,7 +93,15 @@ int main(int argc, char** argv) {
 	CHECK(gamepad->width() == 480);
 	CHECK(gamepad->x() == (player.width() - gamepad->width()) / 2);
 	player.setLayoutMode("deck");
+	player.setDeckGames({ { "fixture", "Another game" } });
 	app.processEvents();
+	auto* deckGames = player.findChild<QComboBox*>(QString(), Qt::FindDirectChildrenOnly);
+	CHECK(deckGames && deckGames->isVisible() && deckGames->itemText(1) == "Another game");
+	QString requestedGame;
+	QObject::connect(&player, &QGBA::PlayerView::deckGameRequested,
+	                 [&requestedGame](const QString& id) { requestedGame = id; });
+	deckGames->activated(1);
+	CHECK(requestedGame == "fixture");
 	CHECK(gamepad->x() > display->mapTo(&player, QPoint()).x() + display->width());
 	CHECK(player.size() - display->size() == player.chromeSize());
 	player.setFullscreen(true);
@@ -101,6 +110,7 @@ int main(int argc, char** argv) {
 	player.setFullscreen(false);
 	player.setLayoutMode("shelf");
 	app.processEvents();
+	CHECK(!deckGames->isVisible());
 	CHECK(gamepad->y() > display->mapTo(&player, QPoint()).y() + display->height());
 	return 0;
 }
