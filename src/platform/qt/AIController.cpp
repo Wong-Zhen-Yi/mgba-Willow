@@ -280,6 +280,16 @@ void AIController::mobileRequest(QLocalSocket* socket, const QJsonValue& id, con
 		fail(tr("Game disconnected. Select a game again"));
 		return;
 	}
+	if (method == "mobile_pause") {
+		const auto paused = args.value("paused");
+		if (!paused.isBool()) {
+			fail(tr("Invalid pause setting"));
+			return;
+		}
+		m_mobileCore->setPaused(paused.toBool());
+		reply(socket, id, {}, {}, false);
+		return;
+	}
 	if (method == "mobile_speed") {
 		const int speed = args.value("multiplier").toInt(-2);
 		if (!Bridge::isMobileSpeed(speed)) {

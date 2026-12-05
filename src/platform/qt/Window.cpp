@@ -64,6 +64,7 @@
 #include "ROMInfo.h"
 #include "ReportView.h"
 #include "SaveConverter.h"
+#include "WillowLayout.h"
 #ifdef ENABLE_SCRIPTING
 #include "scripting/ScriptingView.h"
 #endif
@@ -113,15 +114,16 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 	setAcceptDrops(true);
 	setAttribute(Qt::WA_DeleteOnClose);
 	setStyleSheet(QStringLiteral(
-	    "QMainWindow { background: #111827; }"
-	    "QMenuBar { background: #151f30; color: #edf2fb; border-bottom: 1px solid #2b364a; padding: 4px; }"
+	    "QMainWindow { background: #1b1825; }"
+	    "QMenuBar { background: #272335; color: #f6f0ec; border-bottom: 1px solid #49415b; padding: 4px; }"
 	    "QMenuBar::item { padding: 5px 10px; background: transparent; border-radius: 4px; }"
-	    "QMenuBar::item:selected { background: #344764; }"
-	    "QMenu { background: #1b2537; color: #edf2fb; border: 1px solid #3b4b65; padding: 5px; }"
+	    "QMenuBar::item:selected { background: #443954; }"
+	    "QMenu { background: #272335; color: #f6f0ec; border: 1px solid #49415b; padding: 5px; }"
 	    "QMenu::item { padding: 6px 24px; border-radius: 4px; }"
-	    "QMenu::item:selected { background: #344764; }"
-	    "QMenu::item:disabled { color: #718099; }"
-	    "QMenu::separator { height: 1px; background: #3b4b65; margin: 5px; }"));
+	    "QMenu::item:selected { background: #443954; }"
+	    "QMenu::item:disabled { color: #a29aae; }"
+	    "QMenu::separator { height: 1px; background: #49415b; margin: 5px; }"
+	    "QStatusBar, QStatusBar QLabel { color: #c5b9cc; }"));
 	updateTitle();
 
 	m_logo.setDevicePixelRatio(m_screenWidget->devicePixelRatio());
@@ -137,6 +139,20 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 		m_savedScale = multiplier.toInt();
 		i = m_savedScale;
 	}
+	const auto willowLayout = m_config->getQtOption(WillowLayout::Setting).toString();
+	m_gameLibrary->setLayoutMode(willowLayout);
+	m_playerView->setLayoutMode(willowLayout);
+	const auto changeLayout = [this](const QString& layout) {
+		const QSize frameSize = m_display ? m_display->size() : QSize();
+		m_gameLibrary->setLayoutMode(layout);
+		m_playerView->setLayoutMode(layout);
+		m_config->setQtOption(WillowLayout::Setting, layout);
+		m_config->write();
+		if (centralWidget() == m_playerView && frameSize.isValid() && !isMaximized() && !isFullScreen())
+			resizeFrame(frameSize);
+	};
+	connect(m_gameLibrary, &GameLibrary::layoutModeChanged, this, changeLayout);
+	connect(m_playerView, &PlayerView::layoutModeChanged, this, changeLayout);
 	attachWidget(m_gameLibrary);
 	m_gameLibrary->setFolder(m_config->getQtOption(GameLibrary::folderSettingKey()).toString());
 	connect(m_gameLibrary, &GameLibrary::folderChanged, this, [this](const QString& folder) {
@@ -156,7 +172,7 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 		m_mobilePairing = new MobilePairing(this);
 		m_mobilePairing->enableTray();
 		connect(this, &Window::shutdown, m_mobilePairing, &MobilePairing::stop);
-		QTimer::singleShot(2000, m_mobilePairing, &MobilePairing::start);
+		QTimer::singleShot(2000, m_mobilePairing, [this]() { m_mobilePairing->start(); });
 	}
 	connect(m_gameLibrary, &GameLibrary::settingsRequested, this, [this]() { openSettingsWindow(); });
 #ifdef USE_SQLITE3
@@ -230,6 +246,8 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 	connect(m_playerView, &PlayerView::autoPlayRequested, this,
 	        [autoPlay]() { autoPlay->trigger(!autoPlay->isActive()); });
 	connect(autoPlay.get(), &Action::activated, m_playerView, &PlayerView::setAutoPlayRunning);
+	connect(m_playerView, &PlayerView::pauseRequested, this,
+	        [this](bool paused) { m_actions.getAction("pause")->trigger(paused); });
 	connect(statusBar(), &QStatusBar::messageChanged, m_playerView, &PlayerView::setStatus);
 	connect(this, &Window::paused, m_playerView, &PlayerView::setPaused);
 	connect(m_playerView, &PlayerView::keysChanged, this, [this](unsigned keys) {
@@ -1198,7 +1216,8 @@ void Window::reloadDisplayDriver() {
 	connect(m_display.get(), &QGBA::Display::showCursor, [this]() { m_display->unsetCursor(); });
 
 	connect(m_display.get(), &QGBA::Display::contentSizeChanged, [this](const QSize& size) {
-		if (m_savedScale > 0 && !m_config->getOption("lockFrameSize").toInt()) {
+		if (centralWidget() == m_playerView && !size.isEmpty() && m_savedScale > 0 &&
+		    !m_config->getOption("lockFrameSize").toInt()) {
 			resizeFrame(size * m_savedScale);
 		}
 	});
@@ -2221,6 +2240,7 @@ void Window::clearMRU() {
 }
 
 void Window::updateMRU() {
+	m_gameLibrary->setRecentGame(m_mruFiles.value(0));
 	m_actions.clearMenu("mru");
 	int i = 0;
 	for (const QString& file : m_mruFiles) {

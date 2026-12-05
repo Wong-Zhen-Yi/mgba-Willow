@@ -4,6 +4,9 @@ const byId = id => document.getElementById(id);
 const pickerStatus = byId('picker-status');
 const library = byId('library');
 const search = byId('search');
+const featured = byId('featured');
+const featuredCover = byId('featured-cover');
+const featuredPlay = byId('featured-play');
 const resume = byId('continue');
 const refresh = byId('refresh');
 const status = byId('status');
@@ -11,9 +14,11 @@ const hint = byId('hint');
 const screen = byId('frame');
 const painter = screen.getContext('2d', { alpha: false });
 const back = byId('back');
+const pauseGame = byId('pause-game');
 const autoPlay = byId('autoplay');
 const autoPlayModel = byId('autoplay-model');
 const settingsPage = byId('settings-page');
+const layoutMode = byId('layout-mode');
 const speedSelect = byId('speed');
 const videoMode = byId('video-mode');
 const screenFilter = byId('screen-filter');
@@ -64,6 +69,9 @@ const artRequested = new Set();
 let wakeLock;
 let wakeRequest;
 let settingsScroll = 0;
+let selectedGameId;
+let initialLibrary = true;
+let pauseTimeout;
 
 // Phone-only preferences; storage can be unavailable in private browsing.
 function readStored(key) {
@@ -84,11 +92,16 @@ function applyLook() {
   document.body.dataset.screen = screenFilter.value;
   document.body.dataset.controls = controlSize.value;
 }
+function applyLayout() {
+  document.body.dataset.layout = layoutMode.value;
+}
+loadSetting(layoutMode, 'willow-layout');
 loadSetting(videoMode, 'willow-video-mode');
 loadSetting(screenFilter, 'willow-screen-filter');
 loadSetting(controlSize, 'willow-control-size');
 loadSetting(keepAwake, 'willow-keep-awake');
 applyLook();
+applyLayout();
 // Auto Play models come from the PC when a game opens; remember them so Settings can show the choice any time.
 let knownModels = [];
 try { knownModels = JSON.parse(readStored('willow-autoplay-models')) || []; } catch {}
@@ -129,6 +142,18 @@ function initials(title) {
     .map(word => word[0].toUpperCase()).join('') || '?';
 }
 
+function fillCover(cover, game) {
+  const url = art.get(game.id);
+  if (!url) {
+    cover.textContent = initials(game.title);
+    return;
+  }
+  const image = new Image();
+  image.alt = '';
+  image.src = url;
+  cover.replaceChildren(image);
+}
+
 function gameCard(game) {
   const item = document.createElement('li');
   const button = document.createElement('button');
@@ -138,14 +163,7 @@ function gameCard(game) {
   button.dataset.platform = game.platform;
   const cover = document.createElement('span');
   cover.className = 'cover';
-  if (art.has(game.id)) {
-    const image = new Image();
-    image.alt = '';
-    image.src = art.get(game.id);
-    cover.append(image);
-  } else {
-    cover.textContent = initials(game.title);
-  }
+  fillCover(cover, game);
   const name = document.createElement('span');
   name.className = 'name';
   name.textContent = game.title;
@@ -154,10 +172,40 @@ function gameCard(game) {
   meta.textContent = game.id === currentId && running ? `${game.platform} · Playing` : game.platform;
   button.append(cover, name, meta);
   if (game.id === currentId && running) button.classList.add('playing');
-  button.onclick = () => chooseGame(game);
+  button.onclick = () => {
+    if (layoutMode.value === 'shelf') {
+      selectedGameId = game.id;
+      updateFeatured();
+    } else {
+      chooseGame(game);
+    }
+  };
   item.append(button);
   item.dataset.title = game.title.toLowerCase();
   return item;
+}
+
+function updateFeatured() {
+  const shelf = layoutMode.value === 'shelf';
+  const visible = Array.from(library.children).filter(item => !item.hidden);
+  const selected = visible.find(item => item.firstElementChild.dataset.id === selectedGameId) || visible[0];
+  const game = games.find(item => item.id === selected?.firstElementChild.dataset.id);
+  featured.hidden = !paired || !game || layoutMode.value === 'deck' || (!shelf && Boolean(running));
+  for (const item of library.children) {
+    const button = item.firstElementChild;
+    if (shelf) button.setAttribute('aria-pressed', item === selected);
+    else button.removeAttribute('aria-pressed');
+  }
+  if (featured.hidden) return;
+  const canContinue = Boolean(running) && game.id === currentId;
+  byId('featured-title').textContent = game.title;
+  byId('featured-platform').textContent = game.platform;
+  if (featuredCover.dataset.id !== game.id) {
+    featuredCover.dataset.id = game.id;
+    fillCover(featuredCover, game);
+  }
+  featuredPlay.textContent = canContinue ? 'Continue' : 'Play game';
+  featuredPlay.onclick = canContinue ? resume.onclick : () => chooseGame(game);
 }
 
 function filterLibrary() {
@@ -169,6 +217,7 @@ function filterLibrary() {
   }
   if (games.length && !shown) setPickerStatus('No games match your search.');
   else if (games.length) setPickerStatus(running ? 'Continue the game on the PC, or pick another.' : 'Choose a game to play.');
+  updateFeatured();
 }
 
 function renderLibrary(message) {
@@ -178,7 +227,7 @@ function renderLibrary(message) {
   currentId = message.current_id;
   resume.hidden = !running;
   byId('continue-title').textContent = running?.title || '';
-  search.hidden = games.length < 8;
+  search.hidden = !games.length;
 
   if (!message.folder) setPickerStatus('In Willow on the PC, choose your ROM folder. Games appear here.', true);
   else if (!games.length && message.scanning) setPickerStatus('Scanning your ROM folder on the PC…');
@@ -192,6 +241,10 @@ function renderLibrary(message) {
   }
   filterLibrary();
   requestArtwork();
+  if (initialLibrary) {
+    initialLibrary = false;
+    if (layoutMode.value === 'deck' && running && settingsPage.hidden && !document.hidden) resume.click();
+  }
 }
 
 function requestArtwork() {
@@ -209,13 +262,11 @@ function showArtwork(message) {
     const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
     art.set(id, url);
+    const game = games.find(item => item.id === id);
+    if (!game) continue;
     const cover = library.querySelector(`.game[data-id="${id}"] .cover`);
-    if (cover) {
-      const image = new Image();
-      image.alt = '';
-      image.src = url;
-      cover.replaceChildren(image);
-    }
+    if (cover) fillCover(cover, game);
+    if (featuredCover.dataset.id === id) fillCover(featuredCover, game);
   }
   requestArtwork();
 }
@@ -296,6 +347,9 @@ function release() {
 function clearGame() {
   release();
   attached = false;
+  clearTimeout(pauseTimeout);
+  pauseGame.disabled = true;
+  pauseGame.textContent = 'Pause';
   attaching = false;
   autoPlayState = undefined;
   autoPlayPending = undefined;
@@ -386,8 +440,21 @@ function showPause(value) {
   paused = value;
   if (paused) release();
   gamepad.inert = paused;
+  clearTimeout(pauseTimeout);
+  pauseGame.disabled = !attached;
+  pauseGame.textContent = paused ? 'Resume' : 'Pause';
   renderPlayerStatus();
 }
+
+pauseGame.onclick = () => {
+  if (!attached) return;
+  pauseGame.disabled = true;
+  pauseTimeout = setTimeout(() => {
+    showPause(paused);
+    showPlayerStatus('The PC did not confirm the pause change.');
+  }, 3500);
+  send({ type: 'pause', paused: !paused });
+};
 
 function returnToPicker(text) {
   const wasAttached = attached;
@@ -462,6 +529,11 @@ if (history.state?.willowSettings) history.replaceState(null, '');
 for (const button of document.querySelectorAll('.open-settings')) button.onclick = openSettings;
 byId('settings-done').onclick = () => closeSettings();
 window.addEventListener('popstate', () => { if (!history.state?.willowSettings) closeSettings(true); });
+layoutMode.onchange = () => {
+  saveSetting(layoutMode, 'willow-layout');
+  applyLayout();
+  updateFeatured();
+};
 screenFilter.onchange = () => {
   saveSetting(screenFilter, 'willow-screen-filter');
   applyLook();
@@ -571,6 +643,12 @@ function handle(message) {
     case 'pause':
       if (attached) showPause(message.paused);
       break;
+    case 'pause-error':
+      if (attached) {
+        showPause(paused);
+        showPlayerStatus(message.message);
+      }
+      break;
     case 'autoplay':
       if (!attached) break;
       autoPlayState = message.autoplay;
@@ -629,6 +707,7 @@ function connect() {
   };
   socket.onclose = ({ code }) => {
     paired = false;
+    featured.hidden = true;
     artBusy = false;
     clearGame();
     renderConnection();

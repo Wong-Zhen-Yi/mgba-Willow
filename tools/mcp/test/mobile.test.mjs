@@ -72,6 +72,10 @@ test('a paired mobile controller streams frames and controls input, speed and Lu
             speedCalls.push(request.args.multiplier);
             result = { speed: request.args.multiplier };
             break;
+          case 'mobile_pause':
+            assert.ok(attached);
+            game.paused = request.args.paused;
+            break;
           case 'mobile_keys': observeKeys?.(request.args.keys); break;
           default: assert.fail(`Unexpected method ${request.method}`);
         }
@@ -121,6 +125,7 @@ test('a paired mobile controller streams frames and controls input, speed and Lu
   assert.match(page.body, /<section aria-labelledby="autoplay-settings">[\s\S]*<select id="autoplay-model" disabled>/);
   assert.doesNotMatch(page.body, /<dialog/);
   assert.match(page.body, /<label for="speed">Game speed<\/label>/);
+  assert.match(page.body, /<select id="layout-mode">\s*<option value="library">Library<\/option>\s*<option value="deck">Deck<\/option>\s*<option value="shelf">Shelf<\/option>/);
   assert.equal((await get('/', { Host: 'example.com' })).status, 404);
   assert.equal((await get('/Willow-Mobile.mobileconfig')).status, 404);
 
@@ -187,6 +192,13 @@ test('a paired mobile controller streams frames and controls input, speed and Lu
   const progress = read('autoplay');
   assert.deepEqual(await pause, { type: 'pause', paused: true });
   assert.deepEqual(await progress, { type: 'autoplay', acknowledged: false, autoplay });
+
+  const resumed = read('pause');
+  send({ type: 'pause', paused: false });
+  assert.deepEqual(await resumed, { type: 'pause', paused: false });
+  const pausedAgain = read('pause');
+  send({ type: 'pause', paused: true });
+  assert.deepEqual(await pausedAgain, { type: 'pause', paused: true });
 
   // Speed can be selected while paused and can return to desktop control.
   send({ type: 'speed', multiplier: -1 });

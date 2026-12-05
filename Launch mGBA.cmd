@@ -18,11 +18,11 @@ if not exist "%~dp0tools\launch-windows.ps1" (
     pause
     exit /b 1
 )
-echo Opening the latest mGBA Willow build with the new game-card library.
+echo Opening mGBA Willow. Choose Library, Deck, or Shelf in the layout picker.
 echo Choose your ROM folder once; Willow remembers it for future launches.
 echo The library scans subfolders and loads ZIP/7z games without manual extraction.
 echo Recognized games show their own title splash on the cartridge; artwork is cached after download.
-echo Select a game card and click Play, or double-click a card to start.
+echo Select a game and click Play game, or double-click its cover or row.
 echo Save in-game before selecting Games to return to the library.
 echo The windowed player uses Willow Mobile controls. Press Alt+Enter for the fullscreen display.
 echo Multi-agent MCP support remains available during gameplay.
@@ -32,12 +32,12 @@ echo To enable mgba in your terminal, run "Launch mGBA.cmd" --install-terminal-c
 echo The mGBA Willow system tray icon shows when the iPhone link is ready.
 echo To add or update mGBA Willow in Windows Startup apps, run "Launch mGBA.cmd" --install-startup.
 echo Sign-in launches use the last build; run --remove-startup to undo.
-echo To play from your iPhone, click Pair iPhone in the Willow window, then scan the QR code or use Copy Link to send the link to the phone.
+echo To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC. Scan the QR code when it appears.
 echo Tap Auto Play on the phone to let Codex play, or Stop Auto Play to stop the current run.
 echo Auto Play models marked Pi run in the Pi agent harness; install it with npm install -g @earendil-works/pi-coding-agent.
-echo Tap Settings on the phone for game speed, the Auto Play model, video, button size and keeping the screen awake.
+echo Tap Settings on the phone to choose a layout or adjust game speed, Auto Play, video and buttons.
 echo Settings on the PC is one page: Willow options first, then the emulator; use the sidebar or Ctrl+F to find a setting.
-echo The iPhone link uses Tailscale Funnel HTTPS; Tailscale handles the certificate.
+echo Willow checks the PC connection to Tailscale before showing the QR code. Phone access stays inside your tailnet by default.
 echo Auto video tries NVIDIA NVENC HEVC when the browser supports it, with H.264 and PNG fallbacks.
 echo If the phone cannot get a picture, check Settings / Video on the phone for the stream status.
 echo GBA games render on the GPU with OpenGL; Willow uses the software renderer while an AI agent has control.

@@ -6,6 +6,7 @@
 #include "GameLibrary.h"
 
 #include <QApplication>
+#include <QComboBox>
 #include <QCryptographicHash>
 #include <QDir>
 #include <QElapsedTimer>
@@ -162,6 +163,14 @@ int main(int argc, char** argv) {
 	CHECK(cards->item(1)->text() == "Blue");
 	CHECK(cards->item(2)->text() == "Blue");
 	CHECK(cards->item(1)->data(Qt::UserRole) != cards->item(2)->data(Qt::UserRole));
+	auto* layouts = library.findChild<QComboBox*>("willowLayout");
+	CHECK(layouts && layouts->count() == 3);
+	library.setLayoutMode("shelf");
+	CHECK(cards->viewMode() == QListView::ListMode);
+	library.setLayoutMode("deck");
+	CHECK(cards->viewMode() == QListView::ListMode);
+	library.setLayoutMode("library");
+	CHECK(cards->viewMode() == QListView::IconMode);
 	if (app.arguments().size() == 3 && app.arguments().at(1) == "--screenshot") {
 		QApplication::processEvents();
 		CHECK(library.grab().save(app.arguments().at(2)));

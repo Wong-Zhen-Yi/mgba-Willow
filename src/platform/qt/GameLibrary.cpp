@@ -5,6 +5,8 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 #include "GameLibrary.h"
 
+#include "WillowLayout.h"
+
 #include <QCryptographicHash>
 #include <QDir>
 #include <QFileDialog>
@@ -53,19 +55,26 @@ class GameCardDelegate : public QStyledItemDelegate {
 public:
 	using QStyledItemDelegate::QStyledItemDelegate;
 
-	QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return QSize(208, 232); }
+	QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override {
+		return compact() ? QSize(168, 52) : QSize(192, 194);
+	}
 
 	void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override {
 		painter->save();
 		painter->setRenderHint(QPainter::Antialiasing);
+		if (compact()) {
+			paintRow(painter, option, index);
+			painter->restore();
+			return;
+		}
 		QRect card = option.rect.adjusted(5, 5, -5, -5);
 		bool selected = option.state & QStyle::State_Selected;
 		bool hovered = option.state & QStyle::State_MouseOver;
-		painter->setPen(QPen(selected ? QColor("#a7c6ff") : QColor(hovered ? "#667da0" : "#2c374b"), selected ? 2 : 1));
-		painter->setBrush(QColor(hovered ? "#222e43" : "#1b2537"));
+		painter->setPen(QPen(selected ? QColor("#d8c4ff") : QColor(hovered ? "#a38ab9" : "#49415b"), selected ? 2 : 1));
+		painter->setBrush(QColor(hovered ? "#393044" : "#272335"));
 		painter->drawRoundedRect(card, 13, 13);
 
-		QRect art = card.adjusted(10, 10, -10, -80);
+		QRect art = card.adjusted(8, 8, -8, -62);
 		QString platform = index.data(GamePlatformRole).toString();
 		QColor accent(platform == QStringLiteral("GBA")     ? "#7996ff" :
 		                  platform == QStringLiteral("GBC") ? "#5bcbb1" :
@@ -73,7 +82,7 @@ public:
 		                                                      "#c496ef");
 		QLinearGradient gradient(art.topLeft(), art.bottomRight());
 		gradient.setColorAt(0, accent.darker(170));
-		gradient.setColorAt(1, QColor("#25314b"));
+		gradient.setColorAt(1, QColor("#342b43"));
 		painter->setPen(Qt::NoPen);
 		painter->setBrush(gradient);
 		painter->drawRoundedRect(art, 8, 8);
@@ -107,20 +116,47 @@ public:
 		painter->setPen(accent.lighter(150));
 		painter->drawText(art.adjusted(9, 6, -9, -6), Qt::AlignTop | Qt::AlignLeft, platform);
 
-		QRect title(card.left() + 12, art.bottom() + 12, card.width() - 24, 24);
+		QRect title(card.left() + 10, art.bottom() + 6, card.width() - 20, 24);
 		font.setPointSize(11);
 		painter->setFont(font);
-		painter->setPen(QColor("#f2f5fc"));
+		painter->setPen(QColor("#f6f0ec"));
 		painter->drawText(title, Qt::AlignVCenter,
 		                  painter->fontMetrics().elidedText(index.data().toString(), Qt::ElideRight, title.width()));
 		font.setPointSize(9);
 		font.setBold(false);
 		painter->setFont(font);
-		painter->setPen(QColor("#a6b4ca"));
+		painter->setPen(QColor("#c5b9cc"));
 		painter->drawText(
-		    title.translated(0, 25), Qt::AlignVCenter,
+		    title.translated(0, 21), Qt::AlignVCenter,
 		    painter->fontMetrics().elidedText(index.data(LocationRole).toString(), Qt::ElideMiddle, title.width()));
 		painter->restore();
+	}
+
+private:
+	bool compact() const { return static_cast<const QListWidget*>(parent())->viewMode() == QListView::ListMode; }
+
+	void paintRow(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const {
+		const QRect row = option.rect.adjusted(1, 2, -1, -2);
+		const bool selected = option.state & QStyle::State_Selected;
+		painter->setPen(selected ? QColor("#d8c4ff") : QColor("#49415b"));
+		painter->setBrush(QColor(selected ? "#3c344a" : "#272335"));
+		painter->drawRoundedRect(row, 5, 5);
+		const QRect art(row.left() + 8, row.top() + 6, 48, row.height() - 12);
+		painter->fillRect(art, QColor("#1b1825"));
+		const auto splash = qvariant_cast<QPixmap>(index.data(Qt::DecorationRole));
+		if (!splash.isNull()) {
+			QRect target(QPoint(), splash.size().scaled(art.size(), Qt::KeepAspectRatio));
+			target.moveCenter(art.center());
+			painter->drawPixmap(target, splash);
+		}
+		const QRect title = row.adjusted(66, 0, -60, 0);
+		painter->setFont(option.font);
+		painter->setPen(QColor("#f6f0ec"));
+		painter->drawText(title, Qt::AlignVCenter,
+		                  painter->fontMetrics().elidedText(index.data().toString(), Qt::ElideRight, title.width()));
+		painter->setPen(QColor("#c5b9cc"));
+		painter->drawText(row.adjusted(0, 0, -10, 0), Qt::AlignVCenter | Qt::AlignRight,
+		                  index.data(GamePlatformRole).toString());
 	}
 };
 
@@ -145,64 +181,56 @@ GameLibrary::GameLibrary(QWidget* parent)
 	setObjectName("gameLibrary");
 	setAttribute(Qt::WA_StyledBackground);
 	setStyleSheet(QStringLiteral(
-	    "#gameLibrary { background: #111827; color: #edf2fb; }"
-	    "#gameLibrary QWidget { color: #edf2fb; font-family: 'Segoe UI'; font-size: 13px; }"
+	    "#gameLibrary { background: #1b1825; }"
+	    "#gameLibrary QWidget { color: #f6f0ec; }"
 	    "#gameLibrary QLabel { background: transparent; }"
-	    "#gameLibrary #sidebar { background: #151f30; border-right: 1px solid #2b364a; }"
-	    "#gameLibrary #brand { color: #b4caff; font-size: 23px; font-weight: 700; letter-spacing: 3px; }"
-	    "#gameLibrary #heading { font-size: 30px; font-weight: 700; }"
-	    "#gameLibrary #emptyTitle { font-size: 22px; font-weight: 600; }"
-	    "#gameLibrary #subtitle, #gameLibrary #count, #gameLibrary #folderPath,"
-	    "#gameLibrary #emptyText, #gameLibrary #hint { color: #a6b4ca; }"
-	    "#gameLibrary QPushButton { background: #26344b; border: 1px solid #3b4b65;"
-	    " border-radius: 8px; padding: 10px 14px; text-align: left; }"
-	    "#gameLibrary QPushButton:hover { background: #344764; border-color: #7f9cc9; }"
-	    "#gameLibrary QPushButton:focus, #gameLibrary QLineEdit:focus { border: 2px solid #b4caff; }"
-	    "#gameLibrary QPushButton:disabled { color: #718099; background: #1b2537; border-color: #283349; }"
-	    "#gameLibrary #play, #gameLibrary #emptyChoose { background: #a9c5ff; color: #111c32;"
-	    " font-weight: 600; border-color: #a9c5ff; }"
-	    "#gameLibrary #play:hover, #gameLibrary #emptyChoose:hover { background: #c5d7ff; }"
-	    "#gameLibrary #play:disabled { color: #718099; background: #1b2537; border-color: #283349; }"
-	    "#gameLibrary QLineEdit { background: #1b2537; border: 1px solid #3b4b65;"
-	    " border-radius: 9px; padding: 11px; selection-background-color: #435c88; }"
-	    "#gameLibrary QListWidget { background: transparent; border: none; outline: none; }"
-	    "#gameLibrary QScrollBar:vertical { background: #151f30; width: 10px; margin: 0; }"
-	    "#gameLibrary QScrollBar::handle:vertical { background: #43516c; border-radius: 5px; min-height: 30px; }"
-	    "#gameLibrary QScrollBar::add-line:vertical, #gameLibrary QScrollBar::sub-line:vertical { height: 0; }"));
+	    "#gameLibrary #navigation { background: #272335; border-bottom: 1px solid #49415b; }"
+	    "#gameLibrary #brand { font-size: 23px; font-weight: 750; }"
+	    "#gameLibrary #heading, #gameLibrary #featuredTitle { font-size: 25px; font-weight: 750; }"
+	    "#gameLibrary #emptyTitle { font-size: 21px; font-weight: 650; }"
+	    "#gameLibrary #count, #gameLibrary #folderPath, #gameLibrary #emptyText,"
+	    "#gameLibrary #featuredDetails { color: #c5b9cc; }"
+	    "#gameLibrary #featuredGame { background: #272335; border: 1px solid #49415b; border-radius: 12px; }"
+	    "#gameLibrary #featuredArtwork { background: #1b1825; border-radius: 6px; }"
+	    "#gameLibrary QPushButton, #gameLibrary QComboBox, #gameLibrary QLineEdit {"
+	    " background: #272335; border: 1px solid #49415b; border-radius: 7px; padding: 7px 11px; }"
+	    "#gameLibrary QPushButton:hover, #gameLibrary QComboBox:hover { border-color: #d8c4ff; }"
+	    "#gameLibrary QPushButton:focus, #gameLibrary QComboBox:focus, #gameLibrary QLineEdit:focus {"
+	    " border-color: #d8c4ff; }"
+	    "#gameLibrary QPushButton:disabled { color: #a29aae; }"
+	    "#gameLibrary #play, #gameLibrary #emptyChoose { background: #ffb688; color: #1b1825;"
+	    " border-color: #ffb688; font-weight: 700; }"
+	    "#gameLibrary #play:hover, #gameLibrary #emptyChoose:hover { background: #ffd1b5; }"
+	    "#gameLibrary QListWidget { background: transparent; border: none; }"));
 
-	auto* root = new QHBoxLayout(this);
+	auto* root = new QVBoxLayout(this);
 	root->setContentsMargins(0, 0, 0, 0);
 	root->setSpacing(0);
-	auto* sidebar = new QWidget(this);
-	sidebar->setObjectName("sidebar");
-	sidebar->setFixedWidth(178);
-	auto* nav = new QVBoxLayout(sidebar);
-	nav->setContentsMargins(20, 28, 20, 24);
-	nav->setSpacing(12);
-	nav->addWidget(makeLabel(tr("WILLOW"), "brand", sidebar));
-	nav->addWidget(makeLabel(tr("mGBA / Game library"), "subtitle", sidebar));
-	nav->addSpacing(26);
-	auto* library = makeButton(tr("Game library"), "libraryNav", sidebar);
-	nav->addWidget(library);
-	auto* open = makeButton(tr("Open ROM…"), "openROM", sidebar);
+	auto* navigation = new QWidget(this);
+	navigation->setObjectName("navigation");
+	auto* nav = new QHBoxLayout(navigation);
+	nav->setContentsMargins(18, 8, 18, 8);
+	nav->setSpacing(8);
+	nav->addWidget(makeLabel(tr("Willow"), "brand", navigation));
+	nav->addStretch();
+	m_layoutPicker = WillowLayout::makePicker(navigation);
+	nav->addWidget(m_layoutPicker);
+	auto* open = makeButton(tr("Open ROM…"), "openROM", navigation);
 	nav->addWidget(open);
-	auto* pairMobile = makeButton(tr("Pair iPhone…"), "pairMobile", sidebar);
+	auto* pairMobile = makeButton(tr("Pair iPhone…"), "pairMobile", navigation);
 	nav->addWidget(pairMobile);
 	connect(pairMobile, &QPushButton::clicked, this, &GameLibrary::mobilePairingRequested);
-	nav->addStretch();
-	auto* settings = makeButton(tr("Settings"), "settings", sidebar);
+	auto* settings = makeButton(tr("Settings"), "settings", navigation);
 	nav->addWidget(settings);
-	root->addWidget(sidebar);
+	root->addWidget(navigation);
 
 	auto* content = new QVBoxLayout;
-	content->setContentsMargins(28, 26, 28, 20);
-	content->setSpacing(16);
+	content->setContentsMargins(18, 15, 18, 14);
+	content->setSpacing(10);
 	root->addLayout(content, 1);
 	auto* header = new QHBoxLayout;
-	auto* heading = new QVBoxLayout;
-	heading->addWidget(makeLabel(tr("Your games"), "heading", this));
-	heading->addWidget(makeLabel(tr("A little nostalgia. Ready to play."), "subtitle", this));
-	header->addLayout(heading, 1);
+	m_heading = makeLabel(tr("Your games"), "heading", this);
+	header->addWidget(m_heading, 1);
 	auto* folder = makeButton(tr("Choose folder…"), "chooseFolder", this);
 	header->addWidget(folder);
 	content->addLayout(header);
@@ -249,14 +277,32 @@ GameLibrary::GameLibrary(QWidget* parent)
 	emptyLayout->addWidget(m_emptyChoose, 0, Qt::AlignHCenter);
 	emptyLayout->addStretch();
 	m_pages->addWidget(empty);
-	content->addWidget(m_pages, 1);
-
-	auto* bottom = new QHBoxLayout;
-	bottom->addWidget(makeLabel(tr("Select a card to play · Double-click or press Enter to start"), "hint", this), 1);
-	m_play = makeButton(tr("Play game"), "play", this);
+	m_collection = new QBoxLayout(QBoxLayout::TopToBottom);
+	m_collection->setSpacing(10);
+	m_feature = new QWidget(this);
+	m_feature->setObjectName("featuredGame");
+	m_feature->setAttribute(Qt::WA_StyledBackground);
+	m_featureLayout = new QBoxLayout(QBoxLayout::LeftToRight, m_feature);
+	m_featureLayout->setContentsMargins(14, 12, 14, 12);
+	m_featureArt = makeLabel(QString(), "featuredArtwork", m_feature);
+	m_featureArt->setAlignment(Qt::AlignCenter);
+	m_featureArt->setFixedSize(184, 108);
+	m_featureLayout->addWidget(m_featureArt);
+	auto* details = new QVBoxLayout;
+	details->setAlignment(Qt::AlignVCenter);
+	m_featureTitle = makeLabel(QString(), "featuredTitle", m_feature);
+	m_featureTitle->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+	m_featureTitle->setWordWrap(true);
+	details->addWidget(m_featureTitle);
+	m_featureDetails = makeLabel(QString(), "featuredDetails", m_feature);
+	details->addWidget(m_featureDetails);
+	m_play = makeButton(tr("Play game"), "play", m_feature);
 	m_play->setEnabled(false);
-	bottom->addWidget(m_play);
-	content->addLayout(bottom);
+	details->addWidget(m_play, 0, Qt::AlignLeft);
+	m_featureLayout->addLayout(details, 1);
+	m_collection->addWidget(m_feature);
+	m_collection->addWidget(m_pages, 1);
+	content->addLayout(m_collection, 1);
 	m_folderLabel = makeLabel(QString(), "folderPath", this);
 	m_folderLabel->setWordWrap(true);
 	m_folderLabel->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -265,17 +311,24 @@ GameLibrary::GameLibrary(QWidget* parent)
 	connect(folder, &QPushButton::clicked, this, &GameLibrary::chooseFolder);
 	connect(m_emptyChoose, &QPushButton::clicked, this, &GameLibrary::chooseFolder);
 	connect(refreshButton, &QPushButton::clicked, this, &GameLibrary::refresh);
-	connect(library, &QPushButton::clicked, m_search, [this]() { m_search->setFocus(); });
+	connect(m_layoutPicker, qOverload<int>(&QComboBox::activated), this, [this](int index) {
+		const auto layout = m_layoutPicker->itemData(index).toString();
+		setLayoutMode(layout);
+		emit layoutModeChanged(layout);
+	});
 	connect(open, &QPushButton::clicked, this, &GameLibrary::openRequested);
 	connect(settings, &QPushButton::clicked, this, &GameLibrary::settingsRequested);
 	connect(m_search, &QLineEdit::textChanged, this, &GameLibrary::filterGames);
 	connect(m_games, &QListWidget::itemSelectionChanged, this, &GameLibrary::updateStatus);
-	connect(m_games, &QListWidget::itemActivated, this, &GameLibrary::launchSelected);
+	connect(m_games, &QListWidget::itemActivated, this, [this](QListWidgetItem* item) {
+		if (!item->isHidden())
+			launchSelected();
+	});
 	connect(m_play, &QPushButton::clicked, this, &GameLibrary::launchSelected);
 	connect(&m_scanTimer, &QTimer::timeout, this, &GameLibrary::scanBatch);
 	m_artworkNetwork = new QNetworkAccessManager(this);
 	m_scanTimer.setInterval(1);
-	updateStatus();
+	setLayoutMode(WillowLayout::Library);
 }
 
 GameLibrary::~GameLibrary() = default;
@@ -295,6 +348,67 @@ void GameLibrary::setFolder(const QString& folder) {
 		emit folderChanged(m_folder);
 	}
 	refresh();
+}
+
+void GameLibrary::setLayoutMode(const QString& layout) {
+	m_layoutPicker->setCurrentIndex(qMax(0, m_layoutPicker->findData(layout)));
+	const auto mode = m_layoutPicker->currentData().toString();
+	const bool shelf = mode == WillowLayout::Shelf;
+	const bool deck = mode == WillowLayout::Deck;
+	m_games->setViewMode(shelf || deck ? QListView::ListMode : QListView::IconMode);
+	m_games->setMovement(QListView::Static);
+	m_games->setGridSize(QSize());
+	m_heading->setText(shelf ? tr("Game shelf") : deck ? tr("Game deck") : tr("Your games"));
+	m_collection->setDirection(shelf ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+	m_collection->removeWidget(m_feature);
+	m_collection->insertWidget(shelf ? 1 : 0, m_feature, 0, shelf ? Qt::AlignTop : Qt::Alignment());
+	m_feature->setMinimumWidth(shelf ? 284 : 0);
+	m_feature->setMaximumWidth(shelf ? 284 : QWIDGETSIZE_MAX);
+	m_featureLayout->setDirection(shelf    ? QBoxLayout::TopToBottom :
+	                                  deck ? QBoxLayout::LeftToRight :
+	                                         QBoxLayout::RightToLeft);
+	m_featureArt->setFixedSize(shelf ? QSize(254, 152) : deck ? QSize(184, 108) : QSize(242, 136));
+	updateStatus();
+}
+
+void GameLibrary::setRecentGame(const QString& path) {
+	m_recentGame = path;
+	updateStatus();
+}
+
+QListWidgetItem* GameLibrary::featuredGame() const {
+	auto* selected = m_games->selectedItems().value(0, nullptr);
+	if (selected && !selected->isHidden())
+		return selected;
+	QListWidgetItem* first = nullptr;
+	for (int i = 0; i < m_games->count(); ++i) {
+		auto* item = m_games->item(i);
+		if (item->isHidden())
+			continue;
+		if (!first)
+			first = item;
+		if (!m_recentGame.isEmpty() && item->data(PathRole).toString() == m_recentGame)
+			return item;
+	}
+	return first;
+}
+
+void GameLibrary::updateFeaturedGame(QListWidgetItem* item) {
+	m_feature->setVisible(item != nullptr);
+	m_play->setEnabled(item != nullptr);
+	if (!item)
+		return;
+	m_featureTitle->setText(item->text());
+	m_featureTitle->setToolTip(item->text());
+	const bool recent = !m_recentGame.isEmpty() && item->data(PathRole).toString() == m_recentGame;
+	const auto platform = item->data(GamePlatformRole).toString();
+	m_featureDetails->setText(recent ? tr("%1 · Recently played").arg(platform) : platform);
+	m_play->setText(recent ? tr("Open game") : tr("Play game"));
+	const auto art = qvariant_cast<QPixmap>(item->data(Qt::DecorationRole));
+	m_featureArt->setPixmap(
+	    art.isNull() ? QPixmap() : art.scaled(m_featureArt->size(), Qt::KeepAspectRatio, Qt::FastTransformation));
+	if (art.isNull())
+		m_featureArt->setText(platform);
 }
 
 void GameLibrary::refresh() {
@@ -388,6 +502,7 @@ void GameLibrary::loadArtwork() {
 						item->setData(Qt::DecorationRole, image);
 					}
 				}
+				updateFeaturedGame(featuredGame());
 			}
 			reply->deleteLater();
 			--m_activeArtwork;
@@ -442,13 +557,12 @@ void GameLibrary::updateStatus() {
 		m_emptyTitle->setText(tr("No matching games"));
 		m_emptyText->setText(tr("Try another title or clear the search box."));
 	}
-	auto* item = m_games->selectedItems().value(0, nullptr);
-	m_play->setEnabled(item && !item->isHidden());
+	updateFeaturedGame(featuredGame());
 }
 
 void GameLibrary::launchSelected() {
-	auto* item = m_games->selectedItems().value(0, nullptr);
-	if (!item || item->isHidden()) {
+	auto* item = featuredGame();
+	if (!item) {
 		return;
 	}
 	QString path = item->data(PathRole).toString();

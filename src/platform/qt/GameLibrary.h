@@ -13,10 +13,13 @@
 
 #include <memory>
 
+class QBoxLayout;
+class QComboBox;
 class QLabel;
 class QLineEdit;
 class QNetworkAccessManager;
 class QListWidget;
+class QListWidgetItem;
 class QPushButton;
 class QStackedWidget;
 
@@ -55,12 +58,15 @@ public:
 
 public slots:
 	void setFolder(const QString& folder);
+	void setLayoutMode(const QString& layout);
+	void setRecentGame(const QString& path);
 	void chooseFolder();
 	void refresh();
 
 signals:
 	void folderChanged(const QString& folder);
 	void gameSelected(const QString& path);
+	void layoutModeChanged(const QString& layout);
 	void openRequested();
 	void mobilePairingRequested();
 	void settingsRequested();
@@ -71,12 +77,23 @@ private:
 	void filterGames();
 	void updateStatus();
 	void launchSelected();
+	QListWidgetItem* featuredGame() const;
+	void updateFeaturedGame(QListWidgetItem* item);
 	void loadArtwork();
 
 	QString m_folder;
+	QString m_recentGame;
 	QTimer m_scanTimer;
 	std::unique_ptr<Willow::Library::Scanner> m_scanner;
 	QListWidget* m_games;
+	QComboBox* m_layoutPicker;
+	QBoxLayout* m_collection;
+	QBoxLayout* m_featureLayout;
+	QWidget* m_feature;
+	QLabel* m_featureTitle;
+	QLabel* m_featureDetails;
+	QLabel* m_featureArt;
+	QLabel* m_heading;
 	QLineEdit* m_search;
 	QLabel* m_count;
 	QLabel* m_folderLabel;

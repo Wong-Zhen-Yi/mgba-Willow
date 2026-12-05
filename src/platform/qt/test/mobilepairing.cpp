@@ -31,13 +31,16 @@ static void _check(bool success, const char* message) {
 }
 
 int main(int argc, char** argv) {
-	if (argc == 4) {
+	if (argc == 4 || argc == 5) {
 		// MobilePairing invokes this copy of the test executable in place of Node.js.
+		_check(argc == 5 && QByteArray(argv[4]) == "--connect-tailscale",
+		       "Opening the QR dialog should request a Tailscale connection");
 		QImage qr(1, 1, QImage::Format_RGB32);
 		qr.fill(Qt::white);
 		QBuffer png;
 		_check(png.open(QIODevice::WriteOnly) && qr.save(&png, "PNG"), "Could not encode the fixture QR code");
-		std::printf("{\"type\":\"ready\",\"origin\":\"https://willow.invalid\",\"link\":\"https://willow.invalid/#pair=abc\",\"qr\":\"%s\"}\n",
+		std::printf("{\"type\":\"ready\",\"origin\":\"https://willow.invalid\",\"link\":\"https://willow.invalid/"
+		            "#pair=abc\",\"qr\":\"%s\"}\n",
 		            png.data().toBase64().constData());
 		return 0;
 	}
@@ -88,7 +91,7 @@ int main(int argc, char** argv) {
 		copy->click();
 		copied = QApplication::clipboard()->text() == link->text() && copy->text() == "Copied";
 	});
-	pairing.start();
+	pairing.open();
 	QElapsedTimer timeout;
 	timeout.start();
 	while (!is("is unavailable", "Willow Mobile stopped.") && timeout.elapsed() < 5000) {

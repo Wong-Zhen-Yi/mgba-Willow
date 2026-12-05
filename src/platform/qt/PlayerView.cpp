@@ -5,6 +5,8 @@
  * file, you can obtain one at http://mozilla.org/MPL/2.0/. */
 #include "PlayerView.h"
 
+#include "WillowLayout.h"
+
 #include <QGridLayout>
 #include <QLabel>
 #include <QPushButton>
@@ -25,24 +27,29 @@ PlayerView::PlayerView(QWidget* parent)
     , m_gamepad(new QWidget(this))
     , m_title(new QLabel(m_header))
     , m_status(new QLabel(m_statusRow))
+    , m_pause(new QPushButton(tr("Pause"), m_statusRow))
     , m_autoPlay(new QPushButton(tr("Auto Play"), m_statusRow)) {
 	setObjectName("willowPlayer");
 	m_screen->setObjectName("playerScreen");
 	setStyleSheet(QStringLiteral(
-	    "QWidget#willowPlayer { background: #161b18; }"
-	    "QWidget#playerScreen { background: #38413a; border-radius: 16px; }"
-	    "QLabel { color: #aeb8a8; }"
-	    "QPushButton { color: #ecf0de; background: #303a32; border: 1px solid #4d5b4f;"
-	    " border-radius: 10px; padding: 0 10px; font-weight: bold; min-height: 42px; }"
-	    "QPushButton:focus { border: 2px solid #d8efac; }"
-	    "QPushButton:disabled { color: #aeb8a8; }"
-	    "QPushButton[faceKey=\"true\"] { color: #172313; background: #a3bb7e; border-radius: 28px; }"
+	    "QWidget#willowPlayer { background: #1b1825; }"
+	    "QWidget#playerScreen { background: #100f17; border-radius: 16px; }"
+	    "QLabel { color: #c5b9cc; }"
+	    "QPushButton, QComboBox { color: #f6f0ec; background: #272335; border: 1px solid #49415b;"
+	    " border-radius: 8px; padding: 0 10px; font-weight: bold; min-height: 42px; }"
+	    "#playerAutoPlay { background: #ffb688; color: #1b1825; }"
+	    "#playerAutoPlay:checked { background: #d8c4ff; color: #1b1825; }"
+	    "QPushButton:focus, QComboBox:focus { border: 2px solid #d8c4ff; }"
+	    "QPushButton:disabled { color: #c5b9cc; }"
+	    "QPushButton[faceKey=\"true\"] { color: #1b1825; background: #ffb688;"
+	    " border-radius: 27px; padding: 0; min-height: 54px; min-width: 54px; }"
 	    "QPushButton[directionKey=\"true\"] { border: 0; border-radius: 0; padding: 0; font-size: 16px; }"
-	    "QPushButton:pressed, QPushButton[held=\"true\"] { color: #1b2817; background: #d8efac; }"
-	    "QPushButton:checked { color: #d8efac; border-color: #d8efac; }"));
+	    "QPushButton:pressed, QPushButton[held=\"true\"] { color: #1b1825; background: #d8c4ff; }"
+	    "QPushButton:checked { color: #d8c4ff; border-color: #d8c4ff; }"));
 
-	auto* wordmark = new QLabel(tr("Willow <span style=\"color:#d8efac\">Mobile</span>"), m_header);
-	wordmark->setStyleSheet("font-size: 22px; font-weight: bold; color: #ecf0de;");
+	auto* wordmark = new QLabel(tr("Willow"), m_header);
+	wordmark->setStyleSheet("font-size: 22px; font-weight: bold; color: #f6f0ec;");
+	m_autoPlay->setObjectName("playerAutoPlay");
 	m_title->setTextFormat(Qt::PlainText);
 	m_title->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Preferred);
 	auto* heading = new QVBoxLayout;
@@ -52,6 +59,10 @@ PlayerView::PlayerView(QWidget* parent)
 	auto* header = new QHBoxLayout(m_header);
 	header->setContentsMargins(0, 0, 0, 0);
 	header->addLayout(heading, 1);
+	m_layoutPicker = WillowLayout::makePicker(m_header);
+	header->addWidget(m_layoutPicker);
+	connect(m_layoutPicker, qOverload<int>(&QComboBox::activated), this,
+	        [this](int index) { emit layoutModeChanged(m_layoutPicker->itemData(index).toString()); });
 	auto* settings = new QPushButton(tr("Settings"), m_header);
 	auto* games = new QPushButton(tr("Games"), m_header);
 	games->setToolTip(tr("Close the current game and return to the library"));
@@ -70,7 +81,9 @@ PlayerView::PlayerView(QWidget* parent)
 	m_status->setWordWrap(true);
 	m_status->setSizePolicy(QSizePolicy::Ignored, QSizePolicy::Ignored);
 	statusRow->addWidget(m_status, 1);
+	statusRow->addWidget(m_pause);
 	statusRow->addWidget(m_autoPlay);
+	connect(m_pause, &QPushButton::clicked, this, [this]() { emit pauseRequested(!m_paused); });
 	m_autoPlay->setCheckable(true);
 	m_autoPlay->setFocusPolicy(Qt::TabFocus);
 	connect(m_autoPlay, &QPushButton::clicked, this, &PlayerView::autoPlayRequested);
@@ -98,7 +111,7 @@ PlayerView::PlayerView(QWidget* parent)
 	direction(GBA_KEY_RIGHT, QStringLiteral("\u25b6"), tr("Right"), 1, 2);
 	direction(GBA_KEY_DOWN, QStringLiteral("\u25bc"), tr("Down"), 2, 1);
 	auto* center = new QWidget(m_gamepad);
-	center->setStyleSheet("background: #303a32;");
+	center->setStyleSheet("background: #272335;");
 	dpad->addWidget(center, 1, 1);
 
 	auto* b = addKey(GBA_KEY_B, tr("B"));
@@ -124,19 +137,25 @@ PlayerView::PlayerView(QWidget* parent)
 
 	m_layout->setContentsMargins(16, 14, 16, 16);
 	m_layout->setSpacing(8);
-	// Keep the phone's control width when the desktop window is maximized.
-	const auto addCenteredRow = [this](QWidget* widget) {
-		widget->setMaximumWidth(480);
+	// Keep stacked controls centered when the window is wider than the gamepad.
+	const auto centeredRow = [](QWidget* widget) {
 		auto* row = new QHBoxLayout;
 		row->addStretch();
 		row->addWidget(widget, 1);
 		row->addStretch();
-		m_layout->addLayout(row);
+		return row;
 	};
-	addCenteredRow(m_header);
-	m_layout->addWidget(m_screen, 1);
-	addCenteredRow(m_statusRow);
-	addCenteredRow(m_gamepad);
+	m_bodyLayout = new QBoxLayout(QBoxLayout::TopToBottom);
+	m_bodyLayout->setSpacing(8);
+	m_controlsLayout = new QVBoxLayout;
+	m_controlsLayout->setSpacing(8);
+	m_controlsLayout->addLayout(centeredRow(m_statusRow));
+	m_controlsLayout->addLayout(centeredRow(m_gamepad));
+	m_bodyLayout->addWidget(m_screen, 1);
+	m_bodyLayout->addLayout(m_controlsLayout);
+	m_layout->addLayout(centeredRow(m_header));
+	m_layout->addLayout(m_bodyLayout, 1);
+	setLayoutMode(WillowLayout::Library);
 }
 
 QPushButton* PlayerView::addKey(int key, const QString& label, const QString& accessibleName) {
@@ -160,6 +179,18 @@ void PlayerView::setDisplay(QWidget* display) {
 	m_screenLayout->addWidget(display);
 }
 
+void PlayerView::setLayoutMode(const QString& layout) {
+	m_layoutPicker->setCurrentIndex(qMax(0, m_layoutPicker->findData(layout)));
+	m_deck = m_layoutPicker->currentData().toString() == WillowLayout::Deck;
+	m_bodyLayout->setDirection(m_deck ? QBoxLayout::LeftToRight : QBoxLayout::TopToBottom);
+	m_bodyLayout->setAlignment(m_controlsLayout, m_deck ? Qt::AlignTop : Qt::Alignment());
+	m_header->setMaximumWidth(m_deck ? QWIDGETSIZE_MAX : 480);
+	for (auto* widget : { m_statusRow, m_gamepad }) {
+		widget->setMinimumWidth(m_deck ? 284 : 0);
+		widget->setMaximumWidth(m_deck ? 284 : 480);
+	}
+}
+
 void PlayerView::setFullscreen(bool fullscreen) {
 	if (m_fullscreen == fullscreen) {
 		return;
@@ -171,6 +202,7 @@ void PlayerView::setFullscreen(bool fullscreen) {
 	}
 	m_layout->setContentsMargins(fullscreen ? QMargins() : QMargins(16, 14, 16, 16));
 	m_layout->setSpacing(fullscreen ? 0 : 8);
+	m_bodyLayout->setSpacing(fullscreen ? 0 : 8);
 	m_screenLayout->setContentsMargins(fullscreen ? QMargins() : QMargins(2, 2, 2, 2));
 }
 
@@ -179,9 +211,15 @@ QSize PlayerView::chromeSize() const {
 		return QSize(0, 0);
 	}
 	const auto margins = m_layout->contentsMargins() + m_screenLayout->contentsMargins();
-	return QSize(margins.left() + margins.right(),
-	             margins.top() + margins.bottom() + 3 * m_layout->spacing() + m_header->sizeHint().height() +
-	                 m_statusRow->sizeHint().height() + m_gamepad->sizeHint().height());
+	QSize chrome(margins.left() + margins.right(),
+	             margins.top() + margins.bottom() + m_layout->spacing() + m_header->sizeHint().height());
+	if (m_deck) {
+		chrome.rwidth() += m_gamepad->minimumWidth() + m_bodyLayout->spacing();
+	} else {
+		chrome.rheight() += m_bodyLayout->spacing() + m_controlsLayout->spacing() + m_statusRow->sizeHint().height() +
+		    m_gamepad->sizeHint().height();
+	}
+	return chrome;
 }
 
 void PlayerView::setGameTitle(const QString& title) {
@@ -205,6 +243,7 @@ void PlayerView::updateStatus() {
 
 void PlayerView::setPaused(bool paused) {
 	m_paused = paused;
+	m_pause->setText(paused ? tr("Resume") : tr("Pause"));
 	if (paused) {
 		releaseKeys();
 	}

@@ -9,6 +9,8 @@
 
 #include <array>
 
+class QBoxLayout;
+class QComboBox;
 class QLabel;
 class QPushButton;
 class QVBoxLayout;
@@ -23,6 +25,7 @@ public:
 
 	QWidget* screen() const { return m_screen; }
 	void setDisplay(QWidget* display);
+	void setLayoutMode(const QString& layout);
 	void setFullscreen(bool fullscreen);
 	QSize chromeSize() const;
 	void setGameTitle(const QString& title);
@@ -34,8 +37,10 @@ public:
 
 signals:
 	void gamesRequested();
+	void layoutModeChanged(const QString& layout);
 	void settingsRequested();
 	void autoPlayRequested();
+	void pauseRequested(bool paused);
 	void keysChanged(unsigned keys);
 
 protected:
@@ -47,18 +52,23 @@ private:
 
 	QVBoxLayout* m_layout;
 	QVBoxLayout* m_screenLayout;
+	QBoxLayout* m_bodyLayout;
+	QVBoxLayout* m_controlsLayout;
+	QComboBox* m_layoutPicker;
 	QWidget* m_header;
 	QWidget* m_screen;
 	QWidget* m_statusRow;
 	QWidget* m_gamepad;
 	QLabel* m_title;
 	QLabel* m_status;
+	QPushButton* m_pause;
 	QPushButton* m_autoPlay;
 	std::array<QPushButton*, 10> m_buttons {};
 	QString m_statusMessage;
 	unsigned m_keys = 0;
 	unsigned m_effectiveKeys = 0;
 	bool m_fullscreen = false;
+	bool m_deck = false;
 	bool m_paused = false;
 };
 

@@ -10,7 +10,7 @@ import { promisify } from 'node:util';
 import { isIPv4 } from 'node:net';
 import { Resolver } from 'node:dns/promises';
 
-const [pidArgument, tailscale] = process.argv.slice(2);
+const [pidArgument, tailscale, connectionOption] = process.argv.slice(2);
 const pid = Number(pidArgument);
 const requestedPort = process.env.WILLOW_MOBILE_PORT === undefined ? undefined : Number(process.env.WILLOW_MOBILE_PORT);
 const requestedAccess = process.env.WILLOW_MOBILE_ACCESS;
@@ -50,7 +50,7 @@ async function listen(server) {
 }
 
 async function tailscaleCommand(...args) {
-  const { stdout } = await exec(tailscale, args, { windowsHide: true, timeout: 4000 });
+  const { stdout } = await exec(tailscale, args, { windowsHide: true, timeout: 4000, signal: setup.signal });
   return stdout.trim();
 }
 
@@ -74,8 +74,17 @@ async function installDependencies() {
 }
 
 async function tailnetStatus() {
-  try { return JSON.parse(await tailscaleCommand('status', '--json')); }
-  catch { throw new Error('Connect the Windows Tailscale app to your tailnet first.'); }
+  let result;
+  try {
+    result = await tailscaleCommand('status', '--json');
+  } catch (error) {
+    result = error.stdout;
+  }
+  try {
+    return JSON.parse(result);
+  } catch {
+    throw new Error('Start Tailscale on this PC, then try pairing again.');
+  }
 }
 
 async function serveStatus() {
@@ -95,7 +104,7 @@ async function chooseRoute(status) {
   if (!ip) throw new Error('Tailscale did not provide an IPv4 address.');
   const certificate = Boolean(host && status.CertDomains?.includes(host));
   const funnel = certificate && 'funnel' in (status.Self?.CapMap ?? {});
-  const access = requestedAccess ?? (funnel ? 'funnel' : certificate ? 'tailnet' : 'http');
+  const access = requestedAccess ?? (certificate ? 'tailnet' : 'http');
   if (!['funnel', 'tailnet', 'http'].includes(access)) {
     throw new Error('WILLOW_MOBILE_ACCESS must be funnel, tailnet or http.');
   }
@@ -208,8 +217,21 @@ try {
   if (Number(process.versions.node.split('.')[0]) < 20) {
     throw new Error('Install Node.js 20 or newer, then reopen Willow.');
   }
-  const status = await tailnetStatus();
-  if (status.BackendState !== 'Running') throw new Error('Connect the Windows Tailscale app to your tailnet first.');
+  report('progress', { message: 'Checking Tailscale…' });
+  let status = await tailnetStatus();
+  if (status.BackendState === 'Stopped' && connectionOption === '--connect-tailscale') {
+    report('progress', { message: 'Connecting Tailscale on this PC…' });
+    try {
+      await exec(tailscale, ['up', '--timeout=10s'], { windowsHide: true, timeout: 12000, signal: setup.signal });
+    } catch {
+      // Inspect the resulting state even if the command timed out or requires sign-in.
+    }
+    if (stopping) throw new Error('Pairing stopped.');
+    status = await tailnetStatus();
+  }
+  if (status.BackendState !== 'Running') {
+    throw new Error('Connect Tailscale on this PC, then try pairing again.');
+  }
   const route = await chooseRoute(status);
   await installDependencies();
   if (!stopping) {

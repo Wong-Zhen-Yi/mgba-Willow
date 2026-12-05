@@ -24,7 +24,7 @@ public:
 	explicit MobilePairing(QWidget* parent);
 	~MobilePairing() override;
 
-	void start();
+	void start(bool connectTailscale = false);
 	void stop();
 	void open();
 	void enableTray();
@@ -64,6 +64,7 @@ private:
 	Status m_state = Status::STARTING;
 	bool m_stopping = false;
 	bool m_reportedError = false;
+	bool m_connectAfterFailure = false;
 };
 
 }

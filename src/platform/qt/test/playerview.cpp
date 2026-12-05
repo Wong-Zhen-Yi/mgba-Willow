@@ -33,6 +33,7 @@ int main(int argc, char** argv) {
 
 	QPushButton* a = nullptr;
 	QPushButton* autoPlay = nullptr;
+	QPushButton* pause = nullptr;
 	for (auto* button : player.findChildren<QPushButton*>()) {
 		if (button->accessibleName() == "A") {
 			a = button;
@@ -40,9 +41,18 @@ int main(int argc, char** argv) {
 		if (button->text() == "Auto Play") {
 			autoPlay = button;
 		}
+		if (button->text() == "Pause") {
+			pause = button;
+		}
 	}
 	CHECK(a && a->isVisible());
 	CHECK(autoPlay && autoPlay->isVisible());
+	CHECK(pause && pause->isVisible());
+	bool pauseRequested = false;
+	QObject::connect(&player, &QGBA::PlayerView::pauseRequested,
+	                 [&pauseRequested](bool value) { pauseRequested = value; });
+	pause->click();
+	CHECK(pauseRequested);
 	CHECK(display->mapTo(&player, QPoint()).y() < a->mapTo(&player, QPoint()).y());
 	CHECK(player.size() - display->size() == player.chromeSize());
 
@@ -72,7 +82,7 @@ int main(int argc, char** argv) {
 	CHECK(autoPlay->text() == "Stop Auto Play" && autoPlay->isChecked());
 	pressA();
 	player.setPaused(true);
-	CHECK(keys == 0 && !a->isEnabled());
+	CHECK(keys == 0 && !a->isEnabled() && pause->text() == "Resume");
 	player.setPaused(false);
 	CHECK(a->isEnabled());
 
@@ -81,5 +91,16 @@ int main(int argc, char** argv) {
 	const auto* gamepad = a->parentWidget();
 	CHECK(gamepad->width() == 480);
 	CHECK(gamepad->x() == (player.width() - gamepad->width()) / 2);
+	player.setLayoutMode("deck");
+	app.processEvents();
+	CHECK(gamepad->x() > display->mapTo(&player, QPoint()).x() + display->width());
+	CHECK(player.size() - display->size() == player.chromeSize());
+	player.setFullscreen(true);
+	app.processEvents();
+	CHECK(display->size() == player.size());
+	player.setFullscreen(false);
+	player.setLayoutMode("shelf");
+	app.processEvents();
+	CHECK(gamepad->y() > display->mapTo(&player, QPoint()).y() + display->height());
 	return 0;
 }

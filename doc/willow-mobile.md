@@ -1,21 +1,22 @@
 # Willow Mobile
 
 Use the iPhone as a touch controller and game screen for mGBA running on Windows or Linux.
-The iPhone opens an HTTPS link such as
-`https://desktop.example.ts.net:10000`. Tailscale issues and renews the
-certificate, so there is nothing to install or trust on the phone. The game and
-its saves stay on the PC. Audio plays on the PC.
+The phone connects through Tailscale. The game and its saves stay on the PC.
+Audio plays on the PC.
 
 ## Pair an iPhone
 
-1. Connect the Tailscale app on the PC. Pairing also needs Node.js 20 or newer.
-   On Linux, let your user run Tailscale Serve and Funnel once with
+1. Install Tailscale on the PC and iPhone and sign both in to the same tailnet.
+   Pairing also needs Node.js 20 or newer on the PC. On Linux, let your user
+   run Tailscale Serve once with
    `sudo tailscale set --operator=$USER`.
 2. Double-click **Launch mGBA.cmd** (Windows) or the **mGBA Willow** desktop
-   icon (Linux, added by `./"Launch mGBA.sh" --install-desktop`) as usual. Willow starts serving the phone
-   link in the background a few seconds after it opens. Click **Pair iPhone**
-   in the game library or choose **Tools → Pair iPhone** during gameplay to
-   see the QR code.
+   icon (Linux, added by `./"Launch mGBA.sh" --install-desktop`). Willow starts
+   serving the phone link in the background when Tailscale is already connected.
+   Click **Pair iPhone** in the game library or **Tools → Pair iPhone** during
+   gameplay. Willow checks Tailscale first and attempts to connect a stopped
+   client. Open Tailscale on the PC if it needs you to sign in. The QR code
+   appears when the link is ready.
 
    Run `"Launch mGBA.cmd" --install-startup` to add or update **mGBA Willow**
    in Windows Startup apps. Willow opens minimized when you sign in and uses
@@ -34,15 +35,15 @@ its saves stay on the PC. Audio plays on the PC.
    in a message. The link includes the pairing code, so send it only to
    yourself.
 4. Pick a game. The phone opens on your Willow game library, with the same
-   games and cover art as the PC. Tapping a game starts it on the PC and opens
-   the game screen and controls.
+   games and cover art as the PC. Choose a game to start it on the PC and open the
+   player. In **Shelf**, tap a title to preview it, then tap **Play game**.
 
 If a game is already running on the PC, it appears at the top under **Playing
 on PC**. Tap **Continue** to control it. The phone never closes a running game,
 because it may have unsaved progress. To switch games, save on the PC and
 return to the game library there first.
 
-Tap **Auto Play** to let Codex play. It uses the model chosen in
+Tap **Pause** or **Resume** to control the running game. Tap **Auto Play** to let Codex play. It uses the model chosen in
 **Settings → Auto Play → Model** on the phone. **PC default** (the starting
 choice) follows the PC's **AI → Auto Play Model** setting. Tap **Stop Auto Play**
 on the phone or PC to stop it. Auto Play waits
@@ -66,6 +67,9 @@ Tap **Settings** at the top of the game list or the game screen. It opens a
 full page; tap **Done** or swipe back to return. A game keeps running on the PC
 while Settings is open.
 
+- **Appearance → Layout** switches between **Library** covers, **Deck** with
+  side controls on wide screens, and the compact **Shelf** with a game preview.
+  Deck opens the player when the page first connects to a PC with a game running.
 - **Game → Game speed** chooses **1×**, **2×**, **4×**, **8×**, or **Maximum** for
   manual play and Auto Play. It works once a game is open. **PC speed** follows
   Willow’s desktop settings. Desktop fast-forward controls take priority when
@@ -84,7 +88,7 @@ while Settings is open.
 - **Connection** shows the PC the phone is connected to. **Unpair this phone**
   forgets the pairing link. To play again, scan the QR code on the PC.
 
-The phone remembers the Auto Play model, video, screen, button and
+The phone remembers the layout, Auto Play model, video, screen, button and
 screen-awake choices.
 
 ## Video stream
@@ -114,11 +118,16 @@ renderer. The bridge's `session` reply shows the active `renderer`.
 
 ## Connection modes
 
-By default Willow publishes the link with
-[Tailscale Funnel](https://tailscale.com/kb/1223/funnel). Funnel puts the PC's
-`ts.net` name in public DNS. The phone can then open the link without Tailscale
-DNS, and even without Tailscale. Willow runs `tailscale funnel` in the
-foreground, so the public link exists only while pairing is on.
+Willow uses private Tailscale Serve HTTPS when the tailnet has certificates.
+It falls back to the PC’s numeric Tailscale IP when certificates are unavailable.
+Set `WILLOW_MOBILE_ACCESS` before launching Willow to choose a mode:
+
+- `tailnet`: HTTPS on port 9444, reachable only from your tailnet. Turn on
+  **Use Tailscale DNS** in the iPhone’s Tailscale app to resolve the `ts.net` name.
+- `http`: HTTP on the PC’s numeric Tailscale IP, port 9444. WireGuard still
+  encrypts traffic between the devices.
+- `funnel`: opt in to [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel).
+  Funnel publishes a public link that the phone can open without Tailscale.
 
 Funnel only allows ports 443, 8443 and 10000. Willow uses the first one that no
 other Serve or Funnel configuration on the PC already uses. The first start
@@ -132,26 +141,15 @@ Connections that do not pair within five seconds are closed. The oldest
 unpaired connection is closed whenever more than eight are waiting, so
 strangers cannot block the phone from pairing.
 
-Set `WILLOW_MOBILE_ACCESS` before launching Willow to choose another mode:
-
-- `tailnet`: Tailscale Serve HTTPS on port 9444, reachable only from your
-  tailnet. The iPhone must have **Use Tailscale DNS** turned on in the
-  Tailscale app to resolve the `ts.net` name.
-- `http`: plain `http://` on the PC's numeric Tailscale IP, port 9444. It needs
-  no DNS or certificate. The browser shows **Not Secure**, though WireGuard
-  still encrypts the traffic.
-
-If Funnel isn't allowed for the PC, Willow uses `tailnet`. If HTTPS
-certificates are also turned off for the tailnet, it uses `http`.
-
 ## Troubleshooting
 
-- **The QR code never appears:** check Funnel and HTTPS for the PC on the
-  Tailscale admin console's **DNS** and **Access controls** pages.
+- **The QR code never appears:** check that Tailscale is connected on the PC
+  and retry. For `funnel`, also check HTTPS and Funnel access in the Tailscale
+  admin console.
 - **Port already in use:** set `WILLOW_MOBILE_PORT`. For Funnel it must be 443,
   8443 or 10000.
 - **Page doesn't load in `tailnet` mode:** turn on **Use Tailscale DNS** on the
-  iPhone, or use the default Funnel mode.
+  iPhone, or set `WILLOW_MOBILE_ACCESS=http` before launching Willow.
 - **The phone can't see the game:** keep **AI → MCP Enabled** checked in
   Willow and open a single-player game. Resume a paused game on the PC.
 - **The game opens but the picture does not appear:** Rebuild and restart

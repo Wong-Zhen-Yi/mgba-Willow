@@ -71,6 +71,7 @@ export async function createMobileServer({ origin, token, pid, directory }) {
     let launching = false;
     let autoplayRequest;
     let speedRequest;
+    let pauseRequest;
     let pendingInputs = 0;
     let platform;
     let lastPaused;
@@ -306,6 +307,19 @@ export async function createMobileServer({ origin, token, pid, directory }) {
           if (client === bridge) send({ type: 'speed-error', message: error.message });
         } finally {
           if (speedRequest === client) speedRequest = undefined;
+        }
+        return;
+      }
+      if (message.type === 'pause' && bridge) {
+        if (typeof message.paused !== 'boolean' || pauseRequest === bridge) return;
+        const client = bridge;
+        pauseRequest = client;
+        try {
+          await client.request('mobile_pause', { paused: message.paused });
+        } catch (error) {
+          if (client === bridge) send({ type: 'pause-error', message: error.message });
+        } finally {
+          if (pauseRequest === client) pauseRequest = undefined;
         }
         return;
       }

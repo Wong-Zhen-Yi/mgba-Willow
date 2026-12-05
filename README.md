@@ -9,7 +9,9 @@ This Willow checkout includes a local MCP for playing a visible game from a
 Codex chat using Luna models. See [Play mGBA with Luna](tools/mcp/README.md) for
 setup, frame-counted controls, memory reads, checkpoints, and manual takeover.
 
-The Qt frontend opens to Willow's dark, card-based **Game library**. Click
+The Qt frontend opens to Willow’s **Game library**. Choose **Library** for covers,
+**Deck** for a wider player with side controls, or **Shelf** for a compact list
+with a game preview. Willow remembers the layout. Click
 **Choose folder** once to select your ROM directory; the location is saved
 immediately and restored on future launches. Games in subfolders are included.
 Search by filename, select a card and click **Play game**, or double-click a
@@ -41,9 +43,9 @@ to jump to it, or type in **Search settings** (Ctrl+F) to show only the
 sections that mention a word.
 
 Select **Pair iPhone** in Willow's game library or **Tools → Pair iPhone**
-during gameplay to show a pairing QR code. The iPhone opens an HTTPS link that
-Tailscale Funnel publishes while pairing is on. Tailscale issues the
-certificate, so there is nothing to install. See
+during gameplay. Willow checks Tailscale on the PC before it shows the QR code.
+Connect the phone to the same tailnet and scan the code with Camera. To change
+the phone layout, open **Settings → Appearance → Layout**. See
 [Willow Mobile](doc/willow-mobile.md).
 
 During capped AI fast-forward, supported English Emerald ROMs play background

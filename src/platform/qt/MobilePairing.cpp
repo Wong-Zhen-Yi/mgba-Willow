@@ -40,6 +40,13 @@ MobilePairing::MobilePairing(QWidget* parent)
     : QDialog(parent) {
 	setWindowTitle(tr("Pair iPhone"));
 	setMinimumWidth(440);
+	setStyleSheet(QStringLiteral(
+	    "QDialog { background: #1b1825; }"
+	    "QLabel { color: #f6f0ec; }"
+	    "QPushButton, QLineEdit { color: #f6f0ec; background: #272335;"
+	    " border: 1px solid #49415b; border-radius: 7px; padding: 7px 10px; }"
+	    "QPushButton:focus, QLineEdit:focus { border-color: #d8c4ff; }"
+	    "QPushButton:disabled { color: #a29aae; }"));
 	auto* layout = new QVBoxLayout(this);
 	layout->setContentsMargins(22, 20, 22, 18);
 	layout->setSpacing(12);
@@ -75,13 +82,13 @@ MobilePairing::MobilePairing(QWidget* parent)
 	layout->addWidget(buttons);
 	clearPairing();
 	m_stop->setEnabled(false);
-	connect(m_start, &QPushButton::clicked, this, &MobilePairing::start);
+	connect(m_start, &QPushButton::clicked, this, [this]() { start(true); });
 	connect(m_stop, &QPushButton::clicked, this, &MobilePairing::stop);
 	connect(buttons, &QDialogButtonBox::rejected, this, &QDialog::reject);
 
 	// Serving starts with Willow, so retry quietly when Tailscale is not ready yet.
 	m_retry.setSingleShot(true);
-	connect(&m_retry, &QTimer::timeout, this, &MobilePairing::start);
+	connect(&m_retry, &QTimer::timeout, this, [this]() { start(); });
 
 	connect(&m_process, &QProcess::readyReadStandardOutput, this, &MobilePairing::readUpdates);
 	// Keep the QR in the GUI process, away from the launcher output.
@@ -100,6 +107,11 @@ MobilePairing::MobilePairing(QWidget* parent)
 		m_stop->setEnabled(false);
 		if (m_stopping)
 			return;
+		if (m_connectAfterFailure) {
+			m_connectAfterFailure = false;
+			start(true);
+			return;
+		}
 		if (!m_reportedError)
 			setStatus(Status::UNAVAILABLE, tr("Willow Mobile stopped."));
 		scheduleRetry();
@@ -116,7 +128,7 @@ MobilePairing::~MobilePairing() {
 }
 
 void MobilePairing::open() {
-	start();
+	start(true);
 	show();
 	raise();
 	activateWindow();
@@ -207,10 +219,12 @@ void MobilePairing::updateTray() {
 #endif
 }
 
-void MobilePairing::start() {
+void MobilePairing::start(bool connectTailscale) {
 	m_retry.stop();
-	if (m_process.state() != QProcess::NotRunning)
+	if (m_process.state() != QProcess::NotRunning) {
+		m_connectAfterFailure = connectTailscale && m_state == Status::STARTING;
 		return;
+	}
 	const auto script = qEnvironmentVariable("WILLOW_MOBILE_SCRIPT");
 	if (!QFileInfo(script).isFile()) {
 		setStatus(Status::UNAVAILABLE, tr("Open Willow using Launch mGBA.cmd to set up iPhone pairing."));
@@ -228,14 +242,18 @@ void MobilePairing::start() {
 	m_stopping = false;
 	m_reportedError = false;
 	m_updates.clear();
-	setStatus(Status::STARTING, tr("Starting Willow Mobile…"));
+	setStatus(Status::STARTING, tr("Checking Tailscale…"));
 	m_start->setEnabled(false);
 	m_stop->setEnabled(true);
-	m_process.start(node, { script, QString::number(QCoreApplication::applicationPid()), tailscale });
+	QStringList arguments { script, QString::number(QCoreApplication::applicationPid()), tailscale };
+	if (connectTailscale)
+		arguments.append("--connect-tailscale");
+	m_process.start(node, arguments);
 }
 
 void MobilePairing::stop() {
 	m_stopping = true;
+	m_connectAfterFailure = false;
 	m_retry.stop();
 	m_retryDelay = 0;
 	clearPairing();
@@ -321,6 +339,7 @@ void MobilePairing::readUpdates() {
 			const auto origin = update.value("origin").toString();
 			const auto link = update.value("link").toString();
 			m_retryDelay = 0;
+			m_connectAfterFailure = false;
 			m_qr->setPixmap(qr);
 			m_qr->show();
 			m_link->setText(link.isEmpty() ? origin : link);
