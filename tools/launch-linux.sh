@@ -166,7 +166,9 @@ app_log="$build_dir/mgba.log"
 setsid "$app_path" "$@" </dev/null >"$app_log" 2>&1 9>&- &
 app_pid=$!
 sleep 2
+app_running=1
 if ! kill -0 "$app_pid" 2>/dev/null; then
+	app_running=0
 	status=0
 	wait "$app_pid" || status=$?
 	if ((status != 0 || $# == 0)); then
@@ -175,4 +177,8 @@ if ! kill -0 "$app_pid" 2>/dev/null; then
 	fi
 fi
 [[ -n $recipe ]] && printf '%s\n' "$recipe" >"$build_ready"
-echo "mGBA is running (pid $app_pid). App output: $app_log"
+if ((app_running)); then
+	echo "mGBA is running (pid $app_pid). App output: $app_log"
+else
+	cat "$app_log"
+fi

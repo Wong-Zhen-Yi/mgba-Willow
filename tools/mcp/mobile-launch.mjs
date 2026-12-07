@@ -212,7 +212,7 @@ process.stdin.on('end', stop);
 process.stdin.resume();
 try {
   if (!Number.isSafeInteger(pid) || pid < 1 || !tailscale || !emulatorRunning()) {
-    throw new Error('Open mGBA using Launch mGBA.cmd and choose Pair iPhone.');
+    throw new Error('Reopen mGBA Willow using the launcher for your system, then choose Pair iPhone.');
   }
   if (Number(process.versions.node.split('.')[0]) < 20) {
     throw new Error('Install Node.js 20 or newer, then reopen Willow.');

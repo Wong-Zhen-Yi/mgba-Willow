@@ -10,6 +10,18 @@ import test from 'node:test';
 const launcher = fileURLToPath(new URL('../mobile-launch.mjs', import.meta.url));
 const fixtureOptions = { skip: process.platform === 'win32' && 'Requires a POSIX executable fixture' };
 
+test('pairing without a running emulator gives platform-neutral recovery steps', async () => {
+  const child = spawn(process.execPath, [launcher, '0', 'tailscale'], { stdio: ['pipe', 'pipe', 'inherit'] });
+  let output = '';
+  child.stdout.setEncoding('utf8').on('data', chunk => { output += chunk; });
+  const [code] = await once(child, 'close');
+  assert.equal(code, 1);
+  assert.deepEqual(JSON.parse(output), {
+    type: 'error',
+    message: 'Reopen mGBA Willow using the launcher for your system, then choose Pair iPhone.',
+  });
+});
+
 async function runLauncher(t, initialState, connect, openRoute = false) {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'willow-tailscale-'));
   t.after(() => rm(directory, { recursive: true, force: true }));

@@ -16,8 +16,8 @@ pause_on_failure() {
 case "${1:-}" in
 --install-desktop) exec /bin/sh "$repo_root/tools/install-desktop.sh" ;;
 --install-terminal-command)
-	mkdir -p "$HOME/.local/bin"
-	ln -sfn "$repo_root/tools/terminal/mgba" "$HOME/.local/bin/mgba"
+	mkdir -p "$HOME/.local/bin" || exit 1
+	ln -sfnT "$repo_root/tools/terminal/mgba" "$HOME/.local/bin/mgba" || exit 1
 	echo "Installed the mgba command in ~/.local/bin. Open a new terminal and run: mgba [ROM]"
 	exit 0 ;;
 --install-startup) exec /bin/sh "$repo_root/tools/install-startup.sh" ;;
