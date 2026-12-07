@@ -42,7 +42,8 @@ echo 'To enable mgba in your terminal, run ./"Launch mGBA.sh" --install-terminal
 echo "The mGBA Willow system tray icon shows when the iPhone link is ready."
 echo 'To open mGBA Willow minimized at sign-in, run ./"Launch mGBA.sh" --install-startup'
 echo 'Sign-in launches use the last build. To undo, run ./"Launch mGBA.sh" --remove-startup'
-echo "To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC. Scan the QR code when it appears."
+echo "To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC."
+echo "Scan the QR code, or click Copy Link below the code and open the link on your phone."
 echo "MCP agents and iPhone pairing need Node.js 20 or newer."
 echo "iPhone pairing also needs Tailscale. Allow Willow to use it with: sudo tailscale set --operator=\$USER"
 echo "Tap Auto Play on the phone to let Codex play, or Stop Auto Play to stop the current run."

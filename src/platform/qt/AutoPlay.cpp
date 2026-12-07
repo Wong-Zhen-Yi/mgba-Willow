@@ -140,8 +140,14 @@ void AutoPlay::start(const QString& model) {
 	if (!core || !core->hasStarted())
 		return fail(tr("Auto Play: open a game first."));
 	const auto script = runnerScript();
-	if (script.isEmpty())
-		return fail(tr("Auto Play: open Willow using Launch mGBA.cmd."));
+	if (script.isEmpty()) {
+#ifdef Q_OS_WIN
+		const auto launcher = QStringLiteral("Launch mGBA.cmd");
+#else
+		const auto launcher = QStringLiteral("Launch mGBA.sh");
+#endif
+		return fail(tr("Auto Play: open Willow using %1.").arg(launcher));
+	}
 	const auto node = findProgram("node", QDir(qEnvironmentVariable("ProgramFiles")).filePath("nodejs/node.exe"));
 	if (node.isEmpty())
 		return fail(tr("Auto Play: install Node.js 20 or newer, then reopen Willow."));

@@ -46,6 +46,19 @@ int main(int argc, char** argv) {
 	}
 
 	QApplication app(argc, argv);
+	{
+		// Without the launcher, the dialog should name this platform's launcher.
+		qunsetenv("WILLOW_MOBILE_SCRIPT");
+		MobilePairing unlaunched(nullptr);
+		unlaunched.open();
+#ifdef Q_OS_WIN
+		const QString launcher = "Launch mGBA.cmd";
+#else
+		const QString launcher = "Launch mGBA.sh";
+#endif
+		_check(unlaunched.summary().contains(launcher), "The setup hint should name this platform's launcher");
+		unlaunched.close();
+	}
 	QTemporaryDir fixture;
 	_check(fixture.isValid(), "Could not create a temporary directory");
 	const auto executable = QCoreApplication::applicationFilePath();

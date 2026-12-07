@@ -227,7 +227,12 @@ void MobilePairing::start(bool connectTailscale) {
 	}
 	const auto script = qEnvironmentVariable("WILLOW_MOBILE_SCRIPT");
 	if (!QFileInfo(script).isFile()) {
-		setStatus(Status::UNAVAILABLE, tr("Open Willow using Launch mGBA.cmd to set up iPhone pairing."));
+#ifdef Q_OS_WIN
+		const auto launcher = QStringLiteral("Launch mGBA.cmd");
+#else
+		const auto launcher = QStringLiteral("Launch mGBA.sh");
+#endif
+		setStatus(Status::UNAVAILABLE, tr("Open Willow using %1 to set up iPhone pairing.").arg(launcher));
 		return;
 	}
 	const auto programFiles = qEnvironmentVariable("ProgramFiles");

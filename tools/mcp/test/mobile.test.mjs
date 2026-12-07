@@ -117,6 +117,9 @@ test('a paired mobile controller streams frames and controls input, speed and Lu
   assert.match(page.csp, /connect-src ws:\/\/100\.94\.12\.10:9444/);
   assert.match(page.body, /<script type="module" src="\/mobile\.js"><\/script>/);
   assert.match((await get('/mobile-playback.js')).body, /export function createMobilePlayback/);
+  // Settings says "Shift is Select" and "Enter is Start", so either key of each pair must work.
+  const script = (await get('/mobile.js')).body;
+  for (const key of ['ShiftLeft', 'ShiftRight', 'Enter', 'NumpadEnter']) assert.match(script, new RegExp(`\\['${key}', \\d+\\]`));
   assert.match(page.body, /<button id="autoplay" type="button" disabled>Auto Play<\/button>/);
   assert.match(page.body, /<section id="settings-page" class="settings-page" aria-labelledby="settings-title" hidden>/);
   assert.equal(page.body.match(/<button class="open-settings" type="button">Settings<\/button>/g)?.length, 2);

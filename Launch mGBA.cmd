@@ -32,7 +32,8 @@ echo To enable mgba in your terminal, run "Launch mGBA.cmd" --install-terminal-c
 echo The mGBA Willow system tray icon shows when the iPhone link is ready.
 echo To add or update mGBA Willow in Windows Startup apps, run "Launch mGBA.cmd" --install-startup.
 echo Sign-in launches use the last build; run --remove-startup to undo.
-echo To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC. Scan the QR code when it appears.
+echo To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC.
+echo Scan the QR code, or click Copy Link below the code and open the link on your phone.
 echo Tap Auto Play on the phone to let Codex play, or Stop Auto Play to stop the current run.
 echo Auto Play models marked Pi run in the Pi agent harness; install it with npm install -g @earendil-works/pi-coding-agent.
 echo Tap Settings on the phone to choose a layout or adjust game speed, Auto Play, video and buttons.

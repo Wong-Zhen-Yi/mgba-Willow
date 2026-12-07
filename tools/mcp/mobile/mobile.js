@@ -34,7 +34,8 @@ const pointers = new Map();
 const keyboard = new Map();
 const keyMap = new Map([
   ['ArrowUp', 64], ['ArrowDown', 128], ['ArrowLeft', 32], ['ArrowRight', 16],
-  ['KeyX', 1], ['KeyZ', 2], ['Enter', 8], ['ShiftLeft', 4], ['KeyA', 512], ['KeyS', 256],
+  ['KeyX', 1], ['KeyZ', 2], ['Enter', 8], ['NumpadEnter', 8], ['ShiftLeft', 4], ['ShiftRight', 4],
+  ['KeyA', 512], ['KeyS', 256],
 ]);
 
 const fragment = new URLSearchParams(location.hash.slice(1));
@@ -220,7 +221,9 @@ function filterLibrary() {
     if (!item.hidden) shown++;
   }
   if (games.length && !shown) setPickerStatus('No games match your search.');
-  else if (games.length) setPickerStatus(running ? 'Continue the game on the PC, or pick another.' : 'Choose a game to play.');
+  else if (games.length && running) {
+    setPickerStatus('Tap Continue to keep playing. To switch games, save on the PC and return to its game library first.');
+  } else if (games.length) setPickerStatus('Choose a game to play.');
   updateFeatured();
 }
 
