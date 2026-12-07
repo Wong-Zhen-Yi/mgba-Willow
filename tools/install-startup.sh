@@ -32,4 +32,4 @@ Terminal=false
 X-GNOME-Autostart-enabled=true
 DESKTOP
 echo "mGBA Willow will open minimized at sign-in. Check its tray icon for server status."
-echo "To undo this, run \"Launch mGBA.sh\" --remove-startup."
+echo 'From the checkout, run ./"Launch mGBA.sh" --remove-startup to undo this.'

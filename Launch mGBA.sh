@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Linux launcher for mGBA Willow. Double-click the "mGBA Willow" desktop icon
 # (run this script with --install-desktop once to add it) or run it from a terminal.
-cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" || { echo "Could not open the mGBA checkout directory."; exit 1; }
-repo_root=$(pwd)
+repo_root=$(cd -- "$(dirname -- "$(readlink -f -- "${BASH_SOURCE[0]}")")" && pwd) ||
+	{ echo "Could not open the mGBA checkout directory." >&2; exit 1; }
 
 pause_on_failure() {
 	# The desktop icon runs in a terminal that closes on exit; keep errors visible.
@@ -37,13 +37,14 @@ echo "Multi-agent MCP support remains available during gameplay."
 echo "For CLI-Anything controls, see agent-harness/cli_anything/mgba_willow/README.md."
 echo "Changed emulator sources will be rebuilt automatically; the first run installs build packages with apt (sudo)."
 echo "Builds use every CPU core the machine's memory allows, parallel link-time optimization, and ccache when installed."
-echo "To add the double-click desktop icon and menu entry, run \"Launch mGBA.sh\" --install-desktop."
-echo "To enable mgba in your terminal, run \"Launch mGBA.sh\" --install-terminal-command."
+echo 'To add the double-click desktop icon and menu entry, run ./"Launch mGBA.sh" --install-desktop'
+echo 'To enable mgba in your terminal, run ./"Launch mGBA.sh" --install-terminal-command'
 echo "The mGBA Willow system tray icon shows when the iPhone link is ready."
-echo "To open mGBA Willow minimized at sign-in, run \"Launch mGBA.sh\" --install-startup."
-echo "Sign-in launches use the last build; run --remove-startup to undo."
+echo 'To open mGBA Willow minimized at sign-in, run ./"Launch mGBA.sh" --install-startup'
+echo 'Sign-in launches use the last build. To undo, run ./"Launch mGBA.sh" --remove-startup'
 echo "To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC. Scan the QR code when it appears."
-echo "iPhone pairing needs Node.js 20+ and Tailscale; allow Willow to use Tailscale once with: sudo tailscale set --operator=\$USER"
+echo "MCP agents and iPhone pairing need Node.js 20 or newer."
+echo "iPhone pairing also needs Tailscale. Allow Willow to use it with: sudo tailscale set --operator=\$USER"
 echo "Tap Auto Play on the phone to let Codex play, or Stop Auto Play to stop the current run."
 echo "Auto Play models marked Pi run in the Pi agent harness; install it with npm install -g @earendil-works/pi-coding-agent."
 echo "Tap Settings on the phone to choose a layout or adjust game speed, Auto Play, video and buttons."
@@ -65,6 +66,9 @@ else
 	echo "Pokemon Emerald objectives file is missing: \"$repo_root/POKEMON_EMERALD_OBJECTIVES.md\""
 fi
 echo
+if (($#)); then
+	set -- --caller-directory "$@"
+fi
 /bin/bash "$repo_root/tools/launch-linux.sh" "$@" || pause_on_failure
 # Leave the launch messages on screen briefly when started from the desktop icon.
 [[ -t 0 ]] && sleep 3

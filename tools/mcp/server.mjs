@@ -72,7 +72,7 @@ async function controlledInput(method, args) {
   return method === 'press' ? call(method, args) : guardedMovement(call, method, args);
 }
 
-register('list_sessions', 'List visible mGBA windows, game titles, platforms, and AI control status. Open a ROM with Launch mGBA.cmd first.', {}, true,
+register('list_sessions', 'List visible mGBA windows, game titles, platforms, and AI control status. If the list is empty, launch mGBA Willow, open a ROM, and check AI > MCP Enabled.', {}, true,
   async () => ({ sessions: await listSessions(sessionDirectory, autoPlaySession) }));
 register('connect', 'Join shared AI control of one game window, preserve its pause state, and return its screenshot. Multiple agents can connect; actions run one at a time. Human controls remain active.', {
   session_id: z.string().uuid(),

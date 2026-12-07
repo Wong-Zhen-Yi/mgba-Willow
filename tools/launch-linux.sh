@@ -146,11 +146,12 @@ fi
 
 # The MCP server and phone pairing need their Node packages.
 mcp_dir="$script_dir/mcp"
-if command -v npm >/dev/null && [[ ! -d $mcp_dir/node_modules ]]; then
+if ! node -e 'process.exit(Number(process.versions.node.split(".")[0]) >= 20 ? 0 : 1)' 2>/dev/null; then
+	echo "Install Node.js 20 or newer for MCP agents and iPhone pairing."
+elif command -v npm >/dev/null && [[ ! -d $mcp_dir/node_modules ]]; then
 	echo "Installing the MCP server packages..."
 	(cd "$mcp_dir" && npm ci --no-audit --no-fund) || echo "npm ci failed; MCP and phone pairing may be unavailable."
 fi
-command -v node >/dev/null || echo "Node.js 20+ was not found; install it for MCP agents and iPhone pairing."
 command -v tailscale >/dev/null || echo "Tailscale was not found; install it to play from your iPhone."
 
 echo "[4/4] Opening mGBA with MCP objective updates..."

@@ -140,6 +140,7 @@ test('MCP handshake, tools, schema validation, images, and reconnect', async t =
   t.after(() => client.close());
   await client.connect(transport);
   const { tools } = await client.listTools();
+  assert.match(tools.find(tool => tool.name === 'list_sessions').description, /open a ROM.*AI > MCP Enabled/);
   assert.deepEqual(tools.map(tool => tool.name).sort(), ['act', 'act_sequence', 'set_speed', 'set_objective', 'connect', 'disconnect', 'list_sessions', 'load_checkpoint', 'memory_map', 'observe', 'read_memory', 'save_checkpoint', 'get_game_state', 'get_handoff', 'get_local_map', 'move_to', 'press', 'train_battle', 'wait_until'].sort());
   const call = (name, args = {}) => client.callTool({ name, arguments: args });
   assert.equal((await call('observe')).isError, true);

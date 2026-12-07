@@ -78,6 +78,9 @@ async function tailnetStatus() {
   try {
     result = await tailscaleCommand('status', '--json');
   } catch (error) {
+    if (error.code === 'ENOENT') {
+      throw new Error('Willow could not find the Tailscale executable. Install Tailscale or repair its installation, then try pairing again.');
+    }
     result = error.stdout;
   }
   try {

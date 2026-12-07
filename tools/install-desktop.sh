@@ -37,8 +37,12 @@ write_entry "$apps_dir/mgba-willow.desktop"
 command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$apps_dir" 2>/dev/null || true
 echo "Added mGBA Willow to the applications menu."
 
-desktop_dir=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOME/Desktop")
+if ! desktop_dir=$(xdg-user-dir DESKTOP 2>/dev/null) || [ -z "$desktop_dir" ]; then
+	desktop_dir="$HOME/Desktop"
+fi
 if [ -d "$desktop_dir" ] && [ "$desktop_dir" != "$HOME" ]; then
 	write_entry "$desktop_dir/mGBA Willow.desktop"
 	echo "Added the mGBA Willow icon to $desktop_dir. Double-click it to build and open Willow."
+else
+	echo "No separate desktop folder is available. Open mGBA Willow from the applications menu."
 fi
