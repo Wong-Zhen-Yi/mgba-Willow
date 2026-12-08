@@ -320,7 +320,7 @@
     return `<section class="controls-panel" aria-label="Game controls">
       <div class="play-actions">
         <button type="button" data-action="pause" id="pause">${paused ? 'Resume' : 'Pause'}</button>
-        <button class="button-primary" type="button" data-action="auto" id="auto" aria-pressed="${Boolean(autoTimer)}">${autoTimer ? 'Stop Auto Play' : 'Auto Play'}</button>
+        <button class="button-primary" type="button" data-action="auto" id="auto" aria-pressed="${Boolean(autoTimer)}">${autoTimer ? '■ Stop Auto Play' : '▶ Auto Play'}</button>
       </div>
       <div class="control-strip">
         <button type="button" data-key="L">L</button>
@@ -437,7 +437,7 @@
     surface.querySelector('#paused-overlay').hidden = !paused;
     surface.querySelector('#pause').textContent = paused ? 'Resume' : 'Pause';
     const auto = surface.querySelector('#auto');
-    auto.textContent = autoTimer ? 'Stop Auto Play' : 'Auto Play';
+    auto.textContent = autoTimer ? '■ Stop Auto Play' : '▶ Auto Play';
     auto.setAttribute('aria-pressed', Boolean(autoTimer));
     if (message) surface.querySelector('[data-feedback]').textContent = message;
   }

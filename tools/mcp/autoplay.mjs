@@ -1,5 +1,5 @@
-// Willow Auto Play: runs Codex or Pi turns against one mGBA window until stdin closes.
-// Started by the Qt app (AI → Auto Play). Reports JSON lines on stdout.
+// Willow Auto Play: runs a local Ollama model, Codex, or Pi against one mGBA window
+// until stdin closes. Started by the Qt app (AI → Auto Play). Reports JSON lines on stdout.
 import { execFile, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
@@ -7,10 +7,15 @@ import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { Bridge, descriptors, sessionDirectory } from './bridge.mjs';
+import { gameActions, noteFiles } from './autoplay-common.mjs';
+import {
+  loadHistory, resolveOllamaModel, runLocalTurn, saveHistory,
+} from './local-agent.mjs';
 
-// harness: which agent CLI runs the turns. Pi models are "<provider>/<id>"; the
+// harness: local talks to Ollama directly; Pi models are "<provider>/<id>"; the
 // willow-codex provider (pi-extension.mjs) reuses the Codex CLI's sign-in.
 export const profiles = {
+  local: { harness: 'local', model: 'qwen3-vl:8b-instruct', effort: 'medium', label: 'Local · Ollama (Qwen3-VL)' },
   terra: { harness: 'codex', model: 'gpt-6.1-terra', effort: 'medium', label: 'GPT-6.1 Terra · medium' },
   luna: { harness: 'codex', model: 'gpt-6-luna', effort: 'xhigh', label: 'GPT-6 Luna · extra high' },
   'pi-terra': { harness: 'pi', model: 'willow-codex/gpt-6.1-terra', effort: 'medium', label: 'Pi · GPT-6.1 Terra · medium' },
@@ -20,7 +25,6 @@ export const profiles = {
 const repository = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const serverScript = fileURLToPath(new URL('./server.mjs', import.meta.url));
 const piExtension = fileURLToPath(new URL('./pi-extension.mjs', import.meta.url));
-const gameActions = new Set(['press', 'act', 'act_sequence', 'move_to', 'train_battle']);
 
 export function autoPlayPrompt(sessionId) {
   return `You are Willow Auto Play. Play the game open in mGBA Willow by yourself. Nobody reads or answers this chat, so never ask questions or wait for a reply.
@@ -29,7 +33,7 @@ export function autoPlayPrompt(sessionId) {
 - Each turn starts with a fresh MCP connection, so connect again before acting.
 - Follow AGENTS.md and doc/willow-control.md for control, verification, in-game saves and progress notes. For Pokémon Emerald, read CURRENT_HANDOFF.md first.
 - Make steady story progress toward the current objective. Keep going through battles, dialogue and travel for a long stretch (roughly 30 to 60 tool calls) before ending the turn.
-- Only edit the progress notes those documents name: CURRENT_HANDOFF.md, POKEMON_EMERALD_OBJECTIVES.md and STORY_PROGRESS_NOTES.md. Don't change code, builds, settings or other files, and don't run unrelated commands.
+- Only edit the progress notes those documents name: ${noteFiles.join(', ')}. Don't change code, builds, settings or other files, and don't run unrelated commands.
 - Don't load checkpoints, reset the game or change AI speed unless the documents call for it to recover from a mistake.
 - Before ending a turn, update CURRENT_HANDOFF.md if you made progress, then disconnect.
 - End every turn with exactly one final line: "AUTOPLAY: continue" to keep playing, "AUTOPLAY: paused" if the game is paused, or "AUTOPLAY: blocked <reason>" if you can't continue without the player.`;
@@ -205,11 +209,47 @@ async function sessionState(sessionId, directory) {
 }
 
 // Errors that retrying cannot fix: sign-in, quota, missing model or tools.
-const fatalError = /usage limit|rate limit|quota|not logged in|log in again|unauthorized|no api key|required MCP|model.*not (?:found|supported|available)/i;
+const fatalError = /usage limit|rate limit|quota|not logged in|log in again|unauthorized|no api key|required MCP|model.*not (?:found|supported|available)|ollama is not reachable|no suitable ollama model|is not installed|prompt is longer than the context length/i;
 
-// How one harness starts and reads its turns. Codex resumes its thread id; Pi
-// reuses one session id until a turn fails.
-function harnessFor({ profile, program, prefix, sessionId, directory, piSessionDir }) {
+// How one harness starts and reads its turns. Local runs in-process against
+// Ollama; Codex resumes its thread id; Pi reuses one session id until a turn fails.
+function harnessFor({ profile, program, prefix, sessionId, directory, piSessionDir, cwd }) {
+  if (profile.harness === 'local') {
+    const historyFile = path.join(piSessionDir, `local-${sessionId}.json`);
+    let history = loadHistory(historyFile);
+    let model;
+    return {
+      name: 'Ollama',
+      async turn({ report, signal }) {
+        try {
+          if (!model) {
+            model = await resolveOllamaModel({ requested: profile.model });
+            report('status', { message: `Auto Play is running with ${model} on Ollama.` });
+          }
+          const turn = await runLocalTurn({
+            model, sessionId, directory, cwd, report, signal, history,
+            prompt: autoPlayPrompt(sessionId),
+            continuePrompt: continuePrompt(sessionId),
+          });
+          if (!turn.error) {
+            history = turn.history;
+            saveHistory(historyFile, history);
+          }
+          return turn;
+        } catch (error) {
+          return { message: '', tools: 0, tokens: 0, error: error.message || String(error), history };
+        }
+      },
+      finished: () => {},
+      reset: () => { history = []; saveHistory(historyFile, []); model = undefined; },
+      explain: error => {
+        if (!/ollama/i.test(error)) return error;
+        // resolveOllamaModel already says how to pull; only add the service hint when missing.
+        if (/pull |not installed|no suitable/i.test(error)) return error;
+        return `${error} Is Ollama running? Start it, then try Auto Play again.`;
+      },
+    };
+  }
   if (profile.harness === 'pi') {
     const resolved = prefix ? { command: program, prefix } : piCommand(program);
     let session = randomUUID();
@@ -246,7 +286,7 @@ export async function runAutoPlay({
   piSessionDir = path.join(path.dirname(directory), 'pi-sessions'), activityTimeout = 120000,
   state = () => sessionState(sessionId, directory), pauseInterval = 2000, retryDelay = 10000, turnDelay = 1000,
 }) {
-  const harness = harnessFor({ profile, program, prefix, sessionId, directory, piSessionDir });
+  const harness = harnessFor({ profile, program, prefix, sessionId, directory, piSessionDir, cwd });
   const { name } = harness;
   let failures = 0;
   let idle = 0;
@@ -261,11 +301,15 @@ export async function runAutoPlay({
       while (!signal.aborted && (await state())?.paused) await delay(pauseInterval, undefined, { signal }).catch(() => {});
       continue;
     }
-    report('status', { message: `Auto Play is running with ${profile.label}.` });
-    const turn = await runTurn({
-      command: harness.command, prefix: harness.prefix, args: harness.args(), cwd, env: harness.env,
-      read: harness.read, name, report, signal, activityTimeout,
-    });
+    // Local reports the resolved Ollama model itself; avoid a second "running with…" line.
+    if (!harness.turn)
+      report('status', { message: `Auto Play is running with ${profile.label}.` });
+    const turn = harness.turn
+      ? await harness.turn({ report, signal })
+      : await runTurn({
+        command: harness.command, prefix: harness.prefix, args: harness.args(), cwd, env: harness.env,
+        read: harness.read, name, report, signal, activityTimeout,
+      });
     if (signal.aborted) break;
     if (turn.error) {
       if (fatalError.test(turn.error)) return report('error', { message: harness.explain(turn.error) });
@@ -281,7 +325,7 @@ export async function runAutoPlay({
     if (status === 'blocked') return report('error', { message: `Auto Play needs you: ${reason || `${name} could not continue.`}` });
     // Guard usage: stop if the agent keeps ending turns without touching the game.
     idle = turn.tools === 0 && status !== 'paused' ? idle + 1 : 0;
-    if (idle >= 2) return report('error', { message: `${name} ended two turns without playing. Auto Play stopped.` });
+    if (idle >= 2) return report('error', { message: `${name} ended two turns without playing.` });
     const usage = turn.tokens ? `, ${Math.round(turn.tokens / 1000)}k tokens` : '';
     report('activity', { message: `Turn ${++turns} done (${turn.tools} game actions${usage})`, turn: turns, tools: turn.tools });
     await delay(turnDelay, undefined, { signal }).catch(() => {});
@@ -290,7 +334,7 @@ export async function runAutoPlay({
 
 async function main() {
   const [sessionId, program, profileName] = process.argv.slice(2);
-  const profile = Object.hasOwn(profiles, profileName) ? profiles[profileName] : profiles.terra;
+  const profile = Object.hasOwn(profiles, profileName) ? profiles[profileName] : profiles.local;
   const report = (type, fields) => process.stdout.write(JSON.stringify({ type, ...fields }) + '\n');
   const controller = new AbortController();
   const stop = () => controller.abort();
@@ -298,7 +342,8 @@ async function main() {
   process.stdin.on('close', stop);
   process.stdin.resume();
   for (const name of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.once(name, stop);
-  if (!/^[0-9a-f-]{36}$/.test(sessionId ?? '') || !program) {
+  // Local Auto Play ignores the agent binary; Codex/Pi still need one.
+  if (!/^[0-9a-f-]{36}$/.test(sessionId ?? '') || (!program && profile.harness !== 'local')) {
     report('error', { message: 'Start Auto Play from the AI menu in mGBA Willow.' });
     process.exit(1);
   }

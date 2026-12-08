@@ -55,7 +55,7 @@ AIController::AIController(Window* window, ActionMapper* actions) : QObject(wind
 	int initialSpeed = window->config()->getOption("aiSpeed", 4).toInt();
 	if (!Bridge::isAISpeed(initialSpeed)) initialSpeed = 4;
 	window->config()->setOption("aiSpeed", initialSpeed);
-	m_status = new QLabel(tr("MCP: disabled"), window);
+	m_status = new QLabel(tr("AI: off"), window);
 	window->statusBar()->addPermanentWidget(m_status);
 	connect(window, &Window::gameLoaded, this, [this]() {
 		detachMobile();
@@ -112,7 +112,7 @@ void AIController::setEnabled(bool enabled) {
 		QFile::remove(m_descriptor);
 		const auto sockets = m_sockets;
 		for (auto socket : sockets) socket->disconnectFromServer();
-		m_status->setText(tr("MCP: disabled"));
+		m_status->setText(tr("AI: off"));
 	} else {
 		if (m_server.isListening()) return;
 		const QString pipe = QString::fromStdString(Bridge::pipeName(m_id.toStdString()));
@@ -126,7 +126,7 @@ void AIController::setEnabled(bool enabled) {
 		if (!ok) {
 			m_server.close();
 			QFile::remove(m_descriptor);
-			m_status->setText(tr("MCP: error; cannot create endpoint or discovery file"));
+			m_status->setText(tr("AI: error; cannot create endpoint or discovery file"));
 			m_enabled->setActive(false);
 			// Action::trigger finishes its outer activated(true) emission after
 			// this callback; synchronize the menu again on the next GUI turn.
@@ -138,7 +138,7 @@ void AIController::setEnabled(bool enabled) {
 			});
 			return;
 		}
-		m_status->setText(tr("MCP: ready"));
+		m_status->setText(tr("AI: ready"));
 	}
 	m_enabled->setActive(enabled);
 }
@@ -527,13 +527,13 @@ void AIController::disconnectClient(QLocalSocket* socket) {
 	if (m_actionOwner == socket) finishPending(true, tr("Action client disconnected"));
 	m_movement.forget(uintptr_t(socket));
 	if (m_clients.isEmpty()) release(tr("ready; disconnected"));
-	else m_status->setText(tr("MCP: connected; %1 AI clients").arg(m_clients.size()));
+	else m_status->setText(tr("AI: connected · %1 clients").arg(m_clients.size()));
 }
 
 void AIController::attach() {
 	auto core = m_window->controller();
 	if (!m_server.isListening() || !core || !core->hasStarted() || (core->multiplayerController() && core->multiplayerController()->attached() > 1)) {
-		release(tr("enable MCP and open a single-player game")); return;
+		release(tr("turn on AI → MCP Enabled and open a single-player game")); return;
 	}
 	m_core = core;
 	m_gamePath = core->path();
@@ -545,7 +545,7 @@ void AIController::attach() {
 	m_coreConnections.append(connect(core.get(), &CoreController::paused, this, [this]() { finishPending(true, tr("Game paused; resume manually")); }));
 	core->setAISpeed(m_window->config()->getOption("aiSpeed", 4).toFloat());
 	core->setAIControl(true);
-	m_status->setText(tr("MCP: ready; AI waiting for agents"));
+	m_status->setText(tr("AI: waiting for agents"));
 }
 
 void AIController::release(const QString& reason) {
@@ -561,7 +561,7 @@ void AIController::release(const QString& reason) {
 	for (auto socket : clients) socket->disconnectFromServer();
 	m_movement.clear();
 	m_actionOwner.clear();
-	m_status->setText(tr("MCP: %1").arg(reason));
+	m_status->setText(tr("AI: %1").arg(reason));
 }
 
 void AIController::request(QLocalSocket* socket, const QJsonObject& req) {
@@ -586,7 +586,7 @@ void AIController::request(QLocalSocket* socket, const QJsonObject& req) {
 		if (!m_core) attach();
 		if (!m_core) { fail(tr("Open a single-player game first")); return; }
 		m_clients.insert(socket);
-		m_status->setText(tr("MCP: connected; %1 AI clients").arg(m_clients.size()));
+		m_status->setText(tr("AI: connected · %1 clients").arg(m_clients.size()));
 		reply(socket, id, observation());
 		return;
 	}

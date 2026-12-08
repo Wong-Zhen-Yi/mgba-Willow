@@ -34,8 +34,8 @@ echo To add or update mGBA Willow in Windows Startup apps, run "Launch mGBA.cmd"
 echo Sign-in launches use the last build; run --remove-startup to undo.
 echo To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC.
 echo Scan the QR code, or click Copy Link below the code and open the link on your phone.
-echo Tap Auto Play on the phone to let Codex play, or Stop Auto Play to stop the current run.
-echo Auto Play models marked Pi run in the Pi agent harness; install it with npm install -g @earendil-works/pi-coding-agent.
+echo Tap Auto Play on the phone to let a local Ollama model play (default), or Stop Auto Play to stop.
+echo Local Auto Play needs Ollama (ollama pull qwen3-vl:8b-instruct). Codex/Pi models still need their CLIs and sign-in.
 echo Tap Settings on the phone to choose a layout or adjust game speed, Auto Play, video and buttons.
 echo Settings on the PC is one page: Willow options first, then the emulator; use the sidebar or Ctrl+F to find a setting.
 echo Willow checks the PC connection to Tailscale before showing the QR code. Phone access stays inside your tailnet by default.

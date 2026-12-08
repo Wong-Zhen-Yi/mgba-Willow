@@ -73,6 +73,12 @@ MobilePairing::MobilePairing(QWidget* parent)
 	linkLayout->addWidget(m_copy);
 	layout->addWidget(m_linkRow);
 	connect(m_copy, &QPushButton::clicked, this, &MobilePairing::copyLink);
+	// Clicking the readonly field selects the whole link for a quick paste elsewhere.
+	connect(qApp, &QApplication::focusChanged, this, [this](QWidget*, QWidget* now) {
+		if (now == m_link) {
+			m_link->selectAll();
+		}
+	});
 	m_copied.setSingleShot(true);
 	connect(&m_copied, &QTimer::timeout, this, [this]() { m_copy->setText(tr("Copy Link")); });
 
@@ -357,6 +363,7 @@ void MobilePairing::readUpdates() {
 			}
 			setStatus(Status::READY, steps, tr("On. Your iPhone can pair at %1").arg(origin));
 			adjustSize();
+			m_copy->setFocus(Qt::OtherFocusReason);
 		}
 	}
 }

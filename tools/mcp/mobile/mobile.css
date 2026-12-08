@@ -22,6 +22,9 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body[data-page="picker"] .display, body[data-page="picker"] .gamepad, body[data-page="play"] .picker { display: none !important; }
+html, body {
+  overscroll-behavior: none;
+}
 body {
   margin: 0;
   background: var(--shell);
@@ -141,6 +144,20 @@ input[role="switch"]::before {
 input[role="switch"]:checked { border-color: var(--accent); background: var(--accent); }
 input[role="switch"]:checked::before { transform: translateX(20px); background: var(--shell); }
 .danger { width: 100%; margin-bottom: 14px; color: #f3b9ae; border-color: #7a4a43; background: #2e2220; }
+
+dialog {
+  width: min(calc(100% - 2rem), 22rem);
+  padding: 18px 16px 14px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--panel);
+  color: var(--ink);
+}
+dialog::backdrop { background: #100f17c9; }
+dialog h2 { margin: 0 0 8px; font-size: 1.15rem; }
+dialog p { margin: 0 0 14px; font-size: .9rem; line-height: 1.4; color: var(--muted); }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.dialog-actions .danger { width: auto; margin: 0; }
 
 /* Phone-only display preferences. */
 body[data-screen="smooth"] .screen canvas { image-rendering: auto; }

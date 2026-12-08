@@ -7,13 +7,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
+import { gameActions, noteFiles, wrapUp } from './autoplay-common.mjs';
 
 const serverScript = fileURLToPath(new URL('./server.mjs', import.meta.url));
 export const codexProvider = 'willow-codex';
-// Auto Play may only edit these progress notes (see autoPlayPrompt in autoplay.mjs).
-export const noteFiles = ['CURRENT_HANDOFF.md', 'POKEMON_EMERALD_OBJECTIVES.md', 'STORY_PROGRESS_NOTES.md'];
-// Matches gameActions in autoplay.mjs: tools that advance the game.
-const gameActions = new Set(['press', 'act', 'act_sequence', 'move_to', 'train_battle']);
+export { noteFiles, wrapUp };
 
 const codexModels = [
   { id: 'gpt-6-luna', name: 'GPT-6 Luna' },
@@ -85,9 +83,6 @@ export function trimContext(messages, tools, { keepImages = 3, keepText = 12, li
   }
   return messages;
 }
-
-export const wrapUp = actions => `You have used ${actions} game actions this turn. Finish the current battle or dialogue, ` +
-  'reach a safe point, update CURRENT_HANDOFF.md if you made progress, disconnect, and end with the AUTOPLAY status line.';
 
 function insideRoot(cwd, file) {
   const relative = path.relative(cwd, path.resolve(cwd, String(file ?? '').replace(/^@/, '')));

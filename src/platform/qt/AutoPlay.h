@@ -21,7 +21,8 @@ class Action;
 class ActionMapper;
 class Window;
 
-// Runs Codex or Pi against this window's MCP session (tools/mcp/autoplay.mjs).
+// Runs a local Ollama model, Codex, or Pi against this window's MCP session
+// (tools/mcp/autoplay.mjs).
 class AutoPlay : public QObject {
 	Q_OBJECT
 
@@ -36,7 +37,7 @@ public:
 	static bool supportsModel(const QString& model);
 	// Model ids and translated labels, in menu order.
 	static QList<QPair<QString, QString>> modelList();
-	static QString defaultModel() { return QStringLiteral("terra"); }
+	static QString defaultModel() { return QStringLiteral("local"); }
 
 private:
 	void readUpdates();

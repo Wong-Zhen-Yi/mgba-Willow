@@ -202,6 +202,31 @@ int main(int argc, char** argv) {
 	CHECK(emptyTitle->text() == "No matching games");
 	cards->itemActivated(emerald);
 	CHECK(launches == 1);
+	search->setText("GBC");
+	visible = 0;
+	QListWidgetItem* gbcOnly = nullptr;
+	for (int i = 0; i < cards->count(); ++i) {
+		if (!cards->item(i)->isHidden()) {
+			++visible;
+			gbcOnly = cards->item(i);
+		}
+	}
+	CHECK(visible == 1);
+	CHECK(gbcOnly && gbcOnly->data(Qt::UserRole + 1).toString() == "GBC");
+	search->setText("GB");
+	visible = 0;
+	bool sawGbaOrGbc = false;
+	for (int i = 0; i < cards->count(); ++i) {
+		if (cards->item(i)->isHidden()) {
+			continue;
+		}
+		++visible;
+		const QString platform = cards->item(i)->data(Qt::UserRole + 1).toString();
+		sawGbaOrGbc |= platform == "GBA" || platform == "GBC";
+		CHECK(platform == "GB");
+	}
+	CHECK(visible >= 1);
+	CHECK(!sawGbaOrGbc);
 	search->clear();
 	cards->itemActivated(emerald);
 	CHECK(launches == 2);

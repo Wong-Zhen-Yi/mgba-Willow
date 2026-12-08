@@ -52,11 +52,13 @@ let attaching = false;
 let paused = false;
 let autoPlayState;
 let autoPlayPending;
-let autoPlayModels = [];
+// True after the PC sends autoplay_models for this attached game.
+let autoPlayModelsLive = false;
 let gameSpeed;
 let gba = false;
 const playback = createMobilePlayback({ send, paint, update: renderPlayerStatus });
 let retry = 500;
+let reconnectTimer;
 let busySince = 0;
 let lastKeys = 0;
 // Library state from the PC; `wanted` is the game the phone is opening.
@@ -73,6 +75,7 @@ const artRequested = new Set();
 let wakeLock;
 let wakeRequest;
 let settingsScroll = 0;
+let settingsOpener = null;
 let selectedGameId;
 let initialLibrary = true;
 let pauseTimeout;
@@ -96,9 +99,16 @@ function applyLook() {
   document.body.dataset.screen = screenFilter.value;
   document.body.dataset.controls = controlSize.value;
 }
+const layoutNotes = {
+  library: 'Cover grid with a featured game when nothing is playing.',
+  deck: 'Compact list. While playing, other games sit on a shelf under the controls.',
+  shelf: 'List with a detail pane. Tap a game to inspect it, then Play.',
+};
 function applyLayout() {
   document.body.dataset.layout = layoutMode.value;
   if (layoutMode.value !== 'deck') deckShelf.open = false;
+  const note = byId('layout-note');
+  if (note) note.textContent = layoutNotes[layoutMode.value] || '';
 }
 loadSetting(layoutMode, 'willow-layout');
 loadSetting(videoMode, 'willow-video-mode');
@@ -128,6 +138,7 @@ function showPage(page) {
   if (page === 'picker') {
     release();
     requestLibrary();
+    byId('picker-title').focus({ preventScroll: true });
   }
 }
 
@@ -155,6 +166,7 @@ function fillCover(cover, game) {
   }
   const image = new Image();
   image.alt = '';
+  image.decoding = 'async';
   image.src = url;
   cover.replaceChildren(image);
 }
@@ -187,6 +199,7 @@ function gameCard(game) {
   };
   item.append(button);
   item.dataset.title = game.title.toLowerCase();
+  item.dataset.platform = game.platform.toLowerCase();
   return item;
 }
 
@@ -213,18 +226,32 @@ function updateFeatured() {
   featuredPlay.onclick = canContinue ? resume.onclick : () => chooseGame(game);
 }
 
+function matchesLibrarySearch(item, query) {
+  if (!query) return true;
+  // Platform matches are exact tokens so "gb" does not also hit GBA/GBC.
+  return query.split(/\s+/).filter(Boolean).every(word =>
+    item.dataset.platform === word || item.dataset.title.includes(word));
+}
+
 function filterLibrary() {
   const query = search.value.trim().toLowerCase();
   let shown = 0;
   for (const item of library.children) {
-    item.hidden = Boolean(query) && !item.dataset.title.includes(query);
+    item.hidden = !matchesLibrarySearch(item, query);
     if (!item.hidden) shown++;
   }
-  if (games.length && !shown) setPickerStatus('No games match your search.');
+  if (games.length && !shown) setPickerStatus('No games match. Clear the search or try another title.');
   else if (games.length && running) {
     setPickerStatus('Tap Continue to keep playing. To switch games, save on the PC and return to its game library first.');
   } else if (games.length) setPickerStatus('Choose a game to play.');
   updateFeatured();
+}
+
+function clearArtwork() {
+  for (const url of art.values()) URL.revokeObjectURL(url);
+  art.clear();
+  artRequested.clear();
+  artBusy = false;
 }
 
 function renderLibrary(message) {
@@ -293,6 +320,8 @@ function showArtwork(message) {
   for (const [id, data] of Object.entries(message.art)) {
     const bytes = Uint8Array.from(atob(data), character => character.charCodeAt(0));
     const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+    const previous = art.get(id);
+    if (previous) URL.revokeObjectURL(previous);
     art.set(id, url);
     const game = games.find(item => item.id === id);
     if (!game) continue;
@@ -332,11 +361,15 @@ refresh.onclick = () => {
   if (socket?.readyState === WebSocket.OPEN && paired) {
     setPickerStatus('Checking…');
     requestLibrary();
-  } else if (socket?.readyState !== WebSocket.CONNECTING) {
-    busySince = 0;
-    setPickerStatus('Connecting to Willow…');
-    connect();
+    return;
   }
+  // Force a fresh attempt even if a prior reconnect is mid-handshake.
+  busySince = 0;
+  clearTimeout(reconnectTimer);
+  reconnectTimer = undefined;
+  try { socket?.close(); } catch {}
+  setPickerStatus('Connecting to Willow…');
+  connect();
 };
 
 // ---- Player ------------------------------------------------------------
@@ -386,7 +419,7 @@ function clearGame() {
   attaching = false;
   autoPlayState = undefined;
   autoPlayPending = undefined;
-  autoPlayModels = [];
+  autoPlayModelsLive = false;
   renderAutoPlay();
   setSpeed(undefined);
   updateWakeLock();
@@ -411,9 +444,10 @@ function paint(image, width, height) {
 function renderAutoPlay() {
   const running = Boolean(autoPlayState?.running);
   autoPlay.disabled = !attached || !autoPlayState || autoPlayPending || Boolean(autoPlayState.stopping)
-    || (!running && !autoPlayModels.length);
+    || (!running && !autoPlayModelsLive);
   autoPlay.toggleAttribute('data-running', running);
-  let label = running ? 'Stop Auto Play' : 'Auto Play';
+  autoPlay.setAttribute('aria-pressed', String(running));
+  let label = running ? '■ Stop Auto Play' : '▶ Auto Play';
   if (autoPlayState?.stopping || autoPlayPending === 'stop') label = 'Stopping…';
   else if (autoPlayPending === 'start') label = 'Starting…';
   autoPlay.textContent = label;
@@ -426,7 +460,7 @@ function renderModels() {
   autoPlayModel.value = knownModels.some(model => model.id === chosenModel) ? chosenModel : '';
   autoPlayModel.disabled = !knownModels.length;
   byId('autoplay-note').textContent = knownModels.length
-    ? 'Tap Auto Play on the game screen to let Codex play. A new model applies the next time Auto Play starts.'
+    ? 'Tap ▶ Auto Play on the game screen to let the selected model play. A new model applies the next time Auto Play starts.'
     : 'Open a game to see the Auto Play models on the PC.';
 }
 
@@ -513,8 +547,9 @@ function renderConnection() {
   byId('forget').disabled = !token;
 }
 
-function openSettings() {
+function openSettings(event) {
   if (settingsOpen()) return;
+  settingsOpener = event?.currentTarget instanceof HTMLElement ? event.currentTarget : null;
   release();
   settingsScroll = scrollY;
   renderConnection();
@@ -523,6 +558,7 @@ function openSettings() {
   // A history entry lets the iOS back swipe close Settings.
   history.pushState({ willowSettings: true }, '');
   scrollTo(0, 0);
+  byId('settings-title').focus({ preventScroll: true });
 }
 
 function closeSettings(fromHistory = false) {
@@ -534,6 +570,9 @@ function closeSettings(fromHistory = false) {
   settingsPage.hidden = true;
   document.body.toggleAttribute('data-settings', false);
   scrollTo(0, settingsScroll);
+  const opener = settingsOpener;
+  settingsOpener = null;
+  if (opener?.isConnected) opener.focus({ preventScroll: true });
 }
 
 // Only while a game is attached and visible; the browser drops the lock when the tab hides.
@@ -579,15 +618,24 @@ keepAwake.onchange = () => {
   saveSetting(keepAwake, 'willow-keep-awake');
   updateWakeLock();
 };
+const unpairDialog = byId('unpair-dialog');
 byId('forget').onclick = () => {
-  if (!token || !confirm('Unpair this phone? To play again, scan the QR code in Willow on the PC.')) return;
+  if (!token) return;
+  unpairDialog.showModal();
+};
+byId('unpair-cancel').onclick = () => unpairDialog.close();
+byId('unpair-confirm').onclick = () => {
+  if (!token) return;
+  unpairDialog.close();
   if (attached) send({ type: 'disconnect' });
   wanted = null;
   token = null;
   sessionStorage.removeItem('willow-pair');
+  clearArtwork();
   socket?.close();
   closeSettings();
 };
+unpairDialog.addEventListener('cancel', () => unpairDialog.close());
 autoPlay.onclick = () => {
   if (autoPlay.disabled) return;
   if (autoPlayState.running) {
@@ -595,7 +643,7 @@ autoPlay.onclick = () => {
     return;
   }
   // Settings → Auto Play picks the model; without a choice the PC's default runs.
-  const model = autoPlayModels.some(({ id }) => id === chosenModel) ? chosenModel : undefined;
+  const model = autoPlayModelsLive && knownModels.some(({ id }) => id === chosenModel) ? chosenModel : undefined;
   setAutoPlay(true, model);
 };
 autoPlayModel.onchange = () => {
@@ -621,6 +669,8 @@ function handle(message) {
     case 'paired':
       retry = 500;
       busySince = 0;
+      clearTimeout(reconnectTimer);
+      reconnectTimer = undefined;
       paired = true;
       renderConnection();
       if (document.body.dataset.page === 'play' && wanted) send({ type: 'sessions' });
@@ -663,13 +713,16 @@ function handle(message) {
       if (deckShelf.open) send({ type: 'library' });
       attaching = false;
       autoPlayState = message.autoplay;
-      autoPlayModels = message.autoplay_models ?? [];
-      learnModels(autoPlayModels, autoPlayState?.default_model);
+      const models = message.autoplay_models ?? [];
+      autoPlayModelsLive = Array.isArray(models) && models.length > 0;
+      learnModels(models, autoPlayState?.default_model);
       renderAutoPlay();
       setSpeed(message.speed);
       gba = message.platform === 'GBA';
       for (const button of buttons) {
-        if (Number(button.dataset.key) > 255) button.disabled = !gba;
+        if (Number(button.dataset.key) <= 255) continue;
+        button.disabled = !gba;
+        button.title = gba ? '' : 'L and R are only on Game Boy Advance games.';
       }
       byId('game-title').textContent = message.title || 'Untitled game';
       byId('game-title').hidden = false;
@@ -751,6 +804,7 @@ function connect() {
     renderConnection();
     if (!token) {
       document.body.dataset.page = 'picker';
+      clearArtwork();
       library.replaceChildren();
       resume.hidden = search.hidden = true;
       setPickerStatus('This phone is unpaired. In Willow on the PC, choose Pair iPhone, then scan the QR code with Camera.');
@@ -759,6 +813,7 @@ function connect() {
       renderConnection();
       sessionStorage.removeItem('willow-pair');
       document.body.dataset.page = 'picker';
+      clearArtwork();
       library.replaceChildren();
       resume.hidden = search.hidden = true;
       setPickerStatus('This pairing link has expired. In Willow on the PC, choose Pair iPhone and scan the new QR code.');
@@ -766,16 +821,18 @@ function connect() {
       // A tab Safari just backgrounded can hold the slot for a few seconds.
       busySince ||= Date.now();
       if (Date.now() - busySince < 15000) {
-        setPickerStatus('Waiting for the previous connection to close…');
-        setTimeout(connect, 1500);
+        setPickerStatus('Waiting for the previous connection to close…', true);
+        clearTimeout(reconnectTimer);
+        reconnectTimer = setTimeout(connect, 1500);
       } else {
         busySince = 0;
         setPickerStatus('Another Willow Mobile tab is connected. Close it, then tap Check again.', true);
       }
     } else {
       document.body.dataset.page = 'picker';
-      setPickerStatus('Lost the connection to the PC. Reconnecting…');
-      setTimeout(connect, retry);
+      setPickerStatus('Lost the connection to the PC. Reconnecting…', true);
+      clearTimeout(reconnectTimer);
+      reconnectTimer = setTimeout(connect, retry);
       retry = Math.min(retry * 2, 5000);
     }
   };
@@ -822,7 +879,10 @@ for (const button of buttons) {
 gamepad.oncontextmenu = event => event.preventDefault();
 window.addEventListener('keydown', event => {
   const bit = keyMap.get(event.code);
-  if (event.code === 'Escape' && settingsOpen()) return closeSettings();
+  if (event.code === 'Escape' && settingsOpen()) {
+    if (unpairDialog.open) return;
+    return closeSettings();
+  }
   if (!attached || paused || settingsOpen() || !bit || (bit > 255 && !gba) ||
       event.target.closest('button, input, select')) return;
   event.preventDefault();

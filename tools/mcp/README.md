@@ -75,15 +75,15 @@ The MCP itself never calls an inference API or changes your chat model. Gameplay
 
 ## Auto Play
 
-To let Codex play without opening a chat, open a game and click **▶ Auto Play** in the status bar, or choose **AI → Auto Play**. Click **■ Stop Auto Play** or choose the menu item again to stop. Closing the game or Willow also stops it.
+To play without opening a chat, open a game and click **▶ Auto Play** in the status bar, or choose **AI → Auto Play**. Click **■ Stop Auto Play** or choose the menu item again to stop. Closing the game or Willow also stops it.
 
 **AI → Auto Play Model** chooses the model. The setting persists and applies the next time Auto Play starts:
 
-- **GPT-6.1 Terra (medium)**, the default.
-- **GPT-6 Luna (extra high)**, for harder decisions. It is slower and uses more of your Codex limits.
-- **Pi · GPT-6.1 Terra (medium)** and **Pi · GPT-6 Luna (extra high)** run the same models in the [Pi](https://pi.dev) agent harness instead of `codex exec`. See [Pi harness](#pi-harness).
+- **Local · Ollama (Qwen3-VL)**, the default. Runs on this PC through [Ollama](https://ollama.com) with no Codex or cloud tokens. Install Ollama, then `ollama pull qwen3-vl:8b-instruct` (fits an RTX 3060 12GB). If that model is missing, Auto Play falls back to `qwen3-vl:8b` or another installed tool-capable model such as `qwen3:4b-instruct`. Override with `WILLOW_OLLAMA_MODEL` or `WILLOW_OLLAMA_HOST` / `OLLAMA_HOST`.
+- **GPT-6.1 Terra (medium)** and **GPT-6 Luna (extra high)** use `codex exec` and your Codex sign-in.
+- **Pi · GPT-6.1 Terra (medium)** and **Pi · GPT-6 Luna (extra high)** run the same Codex models in the [Pi](https://pi.dev) agent harness. See [Pi harness](#pi-harness).
 
-Auto Play runs `codex exec` from this repository using your Codex sign-in and usage limits. It starts this checkout's bundled MCP server scoped to the window you started it from. Install the Node dependencies with `npm ci` in `tools/mcp` for desktop Auto Play. Pairing installs them automatically for mobile use. Auto Play follows `AGENTS.md` and [Willow control and verification](../../doc/willow-control.md), including in-game saves and progress notes. Codex runs with the workspace-write sandbox and is told to edit only `CURRENT_HANDOFF.md`, `POKEMON_EMERALD_OBJECTIVES.md` and `STORY_PROGRESS_NOTES.md`.
+Local Auto Play drives this checkout's MCP server from Node (`local-agent.mjs`) and can read or write only `CURRENT_HANDOFF.md`, `POKEMON_EMERALD_OBJECTIVES.md` and `STORY_PROGRESS_NOTES.md`. Install the Node dependencies with `npm ci` in `tools/mcp` for desktop Auto Play. Pairing installs them automatically for mobile use. Auto Play follows `AGENTS.md` and [Willow control and verification](../../doc/willow-control.md), including in-game saves and progress notes. Codex runs with the workspace-write sandbox and the same note-file limit.
 
 When a turn ends, Auto Play resumes the same conversation. Activity, including a per-turn summary of game actions and tokens, appears in the status bar. Auto Play waits while the game is paused and continues when you resume. It stops and shows the reason if the agent says it needs you, ends two turns without playing, fails three times in a row, or reaches a usage limit. Your keyboard and controller keep working alongside it.
 

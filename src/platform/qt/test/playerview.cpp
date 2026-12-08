@@ -39,7 +39,7 @@ int main(int argc, char** argv) {
 		if (button->accessibleName() == "A") {
 			a = button;
 		}
-		if (button->text() == "Auto Play") {
+		if (button->text() == QStringLiteral("▶ Auto Play")) {
 			autoPlay = button;
 		}
 		if (button->text() == "Pause") {
@@ -80,7 +80,7 @@ int main(int argc, char** argv) {
 	CHECK(a->isVisible() && autoPlay->isVisible());
 	CHECK(player.size() - display->size() == player.chromeSize());
 	player.setAutoPlayRunning(true);
-	CHECK(autoPlay->text() == "Stop Auto Play" && autoPlay->isChecked());
+	CHECK(autoPlay->text() == QStringLiteral("■ Stop Auto Play") && autoPlay->isChecked());
 	pressA();
 	player.setPaused(true);
 	CHECK(keys == 0 && !a->isEnabled() && pause->text() == "Resume");

@@ -28,7 +28,7 @@ PlayerView::PlayerView(QWidget* parent)
     , m_title(new QLabel(m_header))
     , m_status(new QLabel(m_statusRow))
     , m_pause(new QPushButton(tr("Pause"), m_statusRow))
-    , m_autoPlay(new QPushButton(tr("Auto Play"), m_statusRow)) {
+    , m_autoPlay(new QPushButton(tr("▶ Auto Play"), m_statusRow)) {
 	setObjectName("willowPlayer");
 	m_screen->setObjectName("playerScreen");
 	setStyleSheet(QStringLiteral(
@@ -86,6 +86,8 @@ PlayerView::PlayerView(QWidget* parent)
 	connect(m_pause, &QPushButton::clicked, this, [this]() { emit pauseRequested(!m_paused); });
 	m_autoPlay->setCheckable(true);
 	m_autoPlay->setFocusPolicy(Qt::TabFocus);
+	m_autoPlay->setAccessibleName(tr("Auto Play"));
+	m_autoPlay->setToolTip(tr("Start Auto Play (model under AI → Auto Play Model)"));
 	connect(m_autoPlay, &QPushButton::clicked, this, &PlayerView::autoPlayRequested);
 
 	auto* gamepad = new QVBoxLayout(m_gamepad);
@@ -278,7 +280,9 @@ void PlayerView::setPaused(bool paused) {
 
 void PlayerView::setAutoPlayRunning(bool running) {
 	m_autoPlay->setChecked(running);
-	m_autoPlay->setText(running ? tr("Stop Auto Play") : tr("Auto Play"));
+	m_autoPlay->setText(running ? tr("■ Stop Auto Play") : tr("▶ Auto Play"));
+	m_autoPlay->setToolTip(running ? tr("Stop Auto Play")
+	                               : tr("Start Auto Play (model under AI → Auto Play Model)"));
 }
 
 void PlayerView::setEffectiveKeys(unsigned keys) {

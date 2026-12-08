@@ -23,24 +23,25 @@ using namespace QGBA;
 
 namespace {
 
-// Ids match the profiles in tools/mcp/autoplay.mjs. Pi models run in the Pi harness.
+// Ids match the profiles in tools/mcp/autoplay.mjs.
 const struct {
 	const char* id;
 	const char* label;
-	bool pi;
+	const char* harness; // "local", "codex", or "pi"
 } _models[] = {
-	{ "terra", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "GPT-6.1 Terra (medium)"), false },
-	{ "luna", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "GPT-6 Luna (extra high)"), false },
-	{ "pi-terra", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "Pi · GPT-6.1 Terra (medium)"), true },
-	{ "pi-luna", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "Pi · GPT-6 Luna (extra high)"), true },
+	{ "local", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "Local · Ollama (Qwen3-VL)"), "local" },
+	{ "terra", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "GPT-6.1 Terra (medium)"), "codex" },
+	{ "luna", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "GPT-6 Luna (extra high)"), "codex" },
+	{ "pi-terra", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "Pi · GPT-6.1 Terra (medium)"), "pi" },
+	{ "pi-luna", QT_TRANSLATE_NOOP("QGBA::AutoPlay", "Pi · GPT-6 Luna (extra high)"), "pi" },
 };
 
-bool usesPi(const QString& model) {
+const char* harnessFor(const QString& model) {
 	for (const auto& profile : _models) {
 		if (model == QLatin1String(profile.id))
-			return profile.pi;
+			return profile.harness;
 	}
-	return false;
+	return "local";
 }
 
 QString findProgram(const QString& name, const QString& installedPath) {
@@ -88,7 +89,7 @@ AutoPlay::AutoPlay(Window* window, ActionMapper* actions, const QString& session
 	m_button->setCheckable(true);
 	m_button->setAutoRaise(true);
 	m_button->setText(tr("▶ Auto Play"));
-	m_button->setToolTip(tr("Let Codex or Pi play this game"));
+	m_button->setToolTip(tr("Start Auto Play (model under AI → Auto Play Model)"));
 	m_button->setAccessibleName(tr("Auto Play"));
 	window->statusBar()->addPermanentWidget(m_button);
 	connect(m_button, &QToolButton::clicked, this, [this](bool checked) { checked ? start() : stop(); });
@@ -154,14 +155,15 @@ void AutoPlay::start(const QString& model) {
 	const auto selectedModel = model.isEmpty() ? m_window->config()->getOption("autoPlayModel", defaultModel()) : model;
 	if (!supportsModel(selectedModel))
 		return fail(tr("Auto Play: invalid model."));
-	// Pi uses the Codex sign-in too, but only needs the Pi CLI installed.
-	QString agent;
-	if (usesPi(selectedModel)) {
+	// Local talks to Ollama from Node. Pi needs its CLI; Codex needs the Codex CLI.
+	QString agent = QStringLiteral("local");
+	const auto harness = QLatin1String(harnessFor(selectedModel));
+	if (harness == QLatin1String("pi")) {
 		agent = findProgram("pi", QDir(qEnvironmentVariable("APPDATA")).filePath("npm/pi.cmd"));
 		if (agent.isEmpty())
 			return fail(tr("Auto Play: install Pi with \"npm install -g @earendil-works/pi-coding-agent\", then try "
 			               "again."));
-	} else {
+	} else if (harness == QLatin1String("codex")) {
 		agent = findProgram(
 		    "codex", QDir(qEnvironmentVariable("LOCALAPPDATA")).filePath("Programs/OpenAI/Codex/bin/codex.exe"));
 		if (agent.isEmpty())
@@ -223,7 +225,7 @@ void AutoPlay::setRunning(bool running) {
 	m_button->setChecked(running);
 	m_button->setText(running ? tr("■ Stop Auto Play") : tr("▶ Auto Play"));
 	if (!running)
-		m_button->setToolTip(tr("Let Codex or Pi play this game"));
+		m_button->setToolTip(tr("Start Auto Play (model under AI → Auto Play Model)"));
 }
 
 void AutoPlay::showMessage(const QString& message, bool persistent) {
@@ -249,11 +251,20 @@ void AutoPlay::readUpdates() {
 		const auto message = update.value("message").toString();
 		if (type == "error") {
 			m_reportedError = true;
-			showMessage(tr("Auto Play stopped: %1").arg(message), true);
+			// Runner errors often already start with "Auto Play".
+			showMessage(message.startsWith(QLatin1String("Auto Play")) ? message
+			                                                           : tr("Auto Play stopped: %1").arg(message),
+			            true);
 		} else if (type == "status") {
 			showMessage(message, update.value("paused").toBool());
 		} else if (type == "activity") {
-			showMessage(tr("Auto Play: %1").arg(message));
+			// Keep "Using …" on the button tip only so the status bar is not flickering.
+			if (message.startsWith(QLatin1String("Using "))) {
+				m_button->setToolTip(tr("Auto Play: %1").arg(message));
+				continue;
+			}
+			showMessage(message.startsWith(QLatin1String("Auto Play")) ? message
+			                                                           : tr("Auto Play: %1").arg(message));
 		}
 	}
 }

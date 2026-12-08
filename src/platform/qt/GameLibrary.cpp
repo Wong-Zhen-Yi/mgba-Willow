@@ -20,6 +20,7 @@
 #include <QPainter>
 #include <QPainterPath>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QSaveFile>
 #include <QStackedWidget>
 #include <QStandardPaths>
@@ -35,6 +36,26 @@ using namespace QGBA;
 namespace {
 
 enum GameRole { PathRole = Qt::UserRole, GamePlatformRole, LocationRole, ArtworkRole };
+
+bool matchesLibrarySearch(const QListWidgetItem* item, const QString& query) {
+	if (query.isEmpty()) {
+		return true;
+	}
+	const QString title = item->text();
+	const QString platform = item->data(GamePlatformRole).toString();
+	// Platform matches are exact tokens so "gb" does not also hit GBA/GBC.
+	const QStringList words = query.split(QRegularExpression(QStringLiteral("\\s+")), Qt::SkipEmptyParts);
+	for (const QString& word : words) {
+		if (platform.compare(word, Qt::CaseInsensitive) == 0) {
+			continue;
+		}
+		if (title.contains(word, Qt::CaseInsensitive)) {
+			continue;
+		}
+		return false;
+	}
+	return true;
+}
 
 // Built on first use from the bundled title index.
 const Willow::Library::ArtworkCatalog& artworkCatalog() {
@@ -238,8 +259,8 @@ GameLibrary::GameLibrary(QWidget* parent)
 	auto* tools = new QHBoxLayout;
 	m_search = new QLineEdit(this);
 	m_search->setObjectName("gameSearch");
-	m_search->setPlaceholderText(tr("Search your games"));
-	m_search->setAccessibleName(tr("Search your games"));
+	m_search->setPlaceholderText(tr("Search games or system"));
+	m_search->setAccessibleName(tr("Search games or system"));
 	m_search->setClearButtonEnabled(true);
 	tools->addWidget(m_search, 1);
 	auto* refreshButton = makeButton(tr("Refresh"), "refresh", this);
@@ -468,7 +489,7 @@ void GameLibrary::scanBatch() {
 		                                      "For multi-game archives, Play opens the first compatible ROM.")
 		                                       .arg(absolutePath) :
 		                                   absolutePath);
-		item->setHidden(!item->text().contains(m_search->text().trimmed(), Qt::CaseInsensitive));
+		item->setHidden(!matchesLibrarySearch(item, m_search->text().trimmed()));
 		if (game.compressed) {
 			// Opening archives can take longer than ordinary file discovery. Yield after each one.
 			break;
@@ -521,9 +542,10 @@ void GameLibrary::loadArtwork() {
 }
 
 void GameLibrary::filterGames() {
+	const QString query = m_search->text().trimmed();
 	for (int i = 0; i < m_games->count(); ++i) {
 		auto* item = m_games->item(i);
-		item->setHidden(!item->text().contains(m_search->text().trimmed(), Qt::CaseInsensitive));
+		item->setHidden(!matchesLibrarySearch(item, query));
 	}
 	updateStatus();
 }

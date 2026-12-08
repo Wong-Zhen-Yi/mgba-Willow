@@ -4,6 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#1b1825">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Willow">
+  <meta name="format-detection" content="telephone=no">
   <title>Willow Mobile</title>
   <link rel="stylesheet" href="/mobile.css">
   <script type="module" src="/mobile.js"></script>
@@ -12,8 +16,8 @@
   <main>
     <section class="picker" aria-labelledby="picker-title">
       <header>
-        <h1 id="picker-title">Willow <span>Mobile</span></h1>
-        <button class="open-settings" type="button">Settings</button>
+        <h1 id="picker-title" tabindex="-1">Willow <span>Mobile</span></h1>
+        <button class="open-settings" type="button" aria-label="Open settings">Settings</button>
       </header>
       <p id="picker-status" role="status">Connecting to Willow…</p>
       <button id="continue" class="continue" type="button" hidden>
@@ -21,7 +25,7 @@
         <span id="continue-title" class="continue-title"></span>
         <span class="continue-action">Continue</span>
       </button>
-      <input id="search" type="search" placeholder="Search games" aria-label="Search games" autocomplete="off" hidden>
+      <input id="search" type="search" placeholder="Search games or system" aria-label="Search games or system" autocomplete="off" spellcheck="false" enterkeyhint="search" hidden>
       <div class="collection">
         <section id="featured" class="featured" aria-labelledby="featured-title" hidden>
           <div id="featured-cover" class="cover" aria-hidden="true"></div>
@@ -43,7 +47,7 @@
           <p id="game-title" hidden></p>
         </div>
         <div class="header-actions">
-          <button class="open-settings" type="button">Settings</button>
+          <button class="open-settings" type="button" aria-label="Open settings">Settings</button>
           <button id="back" type="button">Games</button>
         </div>
       </header>
@@ -56,25 +60,25 @@
       <div class="player-controls">
         <p id="status" role="status"></p>
         <button id="pause-game" type="button" disabled>Pause</button>
-        <button id="autoplay" type="button" disabled>Auto Play</button>
+        <button id="autoplay" type="button" disabled aria-pressed="false">▶ Auto Play</button>
       </div>
     </section>
     <section class="gamepad" aria-label="Gamepad" inert>
-      <button type="button" class="left-shoulder" data-key="512">L</button>
-      <button type="button" class="select-key" data-key="4">Select</button>
-      <button type="button" class="start-key" data-key="8">Start</button>
-      <button type="button" class="right-shoulder" data-key="256">R</button>
+      <button type="button" class="left-shoulder" data-key="512" aria-label="L shoulder">L</button>
+      <button type="button" class="select-key" data-key="4" aria-label="Select">Select</button>
+      <button type="button" class="start-key" data-key="8" aria-label="Start">Start</button>
+      <button type="button" class="right-shoulder" data-key="256" aria-label="R shoulder">R</button>
       <div class="primary">
         <div class="directions" role="group" aria-label="Direction pad">
           <button type="button" data-key="64" aria-label="Up">▲</button>
           <button type="button" data-key="32" aria-label="Left">◀</button>
-          <div class="dpad-center"></div>
+          <div class="dpad-center" aria-hidden="true"></div>
           <button type="button" data-key="16" aria-label="Right">▶</button>
           <button type="button" data-key="128" aria-label="Down">▼</button>
         </div>
         <div class="actions" role="group" aria-label="Action buttons">
-          <button type="button" data-key="2">B</button>
-          <button type="button" data-key="1">A</button>
+          <button type="button" data-key="2" aria-label="B">B</button>
+          <button type="button" data-key="1" aria-label="A">A</button>
         </div>
       </div>
     </section>
@@ -86,7 +90,7 @@
   </main>
   <section id="settings-page" class="settings-page" aria-labelledby="settings-title" hidden>
     <header>
-      <h1 id="settings-title">Settings</h1>
+      <h1 id="settings-title" tabindex="-1">Settings</h1>
       <button id="settings-done" type="button">Done</button>
     </header>
     <section aria-labelledby="appearance-settings">
@@ -94,12 +98,13 @@
       <div class="settings-group">
         <div class="setting">
           <label for="layout-mode">Layout</label>
-          <select id="layout-mode">
+          <select id="layout-mode" aria-describedby="layout-note">
             <option value="library">Library</option>
             <option value="deck">Deck</option>
             <option value="shelf">Shelf</option>
           </select>
         </div>
+        <p id="layout-note"></p>
       </div>
     </section>
     <section aria-labelledby="game-settings">
@@ -129,7 +134,7 @@
             <option value="">PC default</option>
           </select>
         </div>
-        <p id="autoplay-note">Tap Auto Play on the game screen to let Codex play. A new model applies the next time Auto Play starts.</p>
+        <p id="autoplay-note">Open a game to see the Auto Play models on the PC.</p>
       </div>
     </section>
     <section aria-labelledby="video-settings">
@@ -179,5 +184,13 @@
       </div>
     </section>
   </section>
+  <dialog id="unpair-dialog" aria-labelledby="unpair-title">
+    <h2 id="unpair-title">Unpair this phone?</h2>
+    <p>To play again, scan the QR code in Willow on the PC.</p>
+    <div class="dialog-actions">
+      <button type="button" id="unpair-cancel">Cancel</button>
+      <button type="button" id="unpair-confirm" class="danger">Unpair</button>
+    </div>
+  </dialog>
 </body>
 </html>

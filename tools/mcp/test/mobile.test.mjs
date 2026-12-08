@@ -120,18 +120,22 @@ test('a paired mobile controller streams frames and controls input, speed and Lu
   // Settings says "Shift is Select" and "Enter is Start", so either key of each pair must work.
   const script = (await get('/mobile.js')).body;
   for (const key of ['ShiftLeft', 'ShiftRight', 'Enter', 'NumpadEnter']) assert.match(script, new RegExp(`\\['${key}', \\d+\\]`));
-  assert.match(page.body, /<button id="autoplay" type="button" disabled>Auto Play<\/button>/);
+  assert.match(page.body, /<button id="autoplay" type="button" disabled aria-pressed="false">▶ Auto Play<\/button>/);
+  assert.match(page.body, /data-key="4" aria-label="Select">Select</);
+  assert.match(page.body, /data-key="8" aria-label="Start">Start</);
   assert.match(page.body, /<section id="settings-page" class="settings-page" aria-labelledby="settings-title" hidden>/);
-  assert.equal(page.body.match(/<button class="open-settings" type="button">Settings<\/button>/g)?.length, 2);
+  assert.equal(page.body.match(/<button class="open-settings" type="button" aria-label="Open settings">Settings<\/button>/g)?.length, 2);
   assert.doesNotMatch(page.body, /settings-dialog/);
   for (const control of ['speed', 'autoplay-model', 'video-mode', 'screen-filter', 'control-size', 'keep-awake', 'forget']) {
     assert.match(page.body, new RegExp(`id="${control}"`));
   }
   // Every phone setting, Auto Play's model included, lives on the one Settings page.
   assert.match(page.body, /<section aria-labelledby="autoplay-settings">[\s\S]*<select id="autoplay-model" disabled>/);
-  assert.doesNotMatch(page.body, /<dialog/);
+  assert.doesNotMatch(page.body, /<dialog[^>]*(settings|id="settings)/);
+  assert.match(page.body, /<dialog id="unpair-dialog"/);
   assert.match(page.body, /<label for="speed">Game speed<\/label>/);
-  assert.match(page.body, /<select id="layout-mode">\s*<option value="library">Library<\/option>\s*<option value="deck">Deck<\/option>\s*<option value="shelf">Shelf<\/option>/);
+  assert.match(page.body, /<select id="layout-mode" aria-describedby="layout-note">\s*<option value="library">Library<\/option>\s*<option value="deck">Deck<\/option>\s*<option value="shelf">Shelf<\/option>/);
+  assert.match(page.body, /<p id="layout-note"><\/p>/);
   assert.equal((await get('/', { Host: 'example.com' })).status, 404);
   assert.equal((await get('/Willow-Mobile.mobileconfig')).status, 404);
 
