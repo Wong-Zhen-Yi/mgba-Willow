@@ -8,6 +8,7 @@
 #include <QAction>
 #include <QDateTime>
 #include <QElapsedTimer>
+#include <QFileSystemWatcher>
 #include <QList>
 #include <QMainWindow>
 #include <QTimer>
@@ -122,6 +123,10 @@ public slots:
 
 	void openView(QWidget* widget);
 	void showMenu(bool);
+
+	// Serve-only / tray: show the library, or leave the tray and shut down.
+	void reveal();
+	void quitFromTray();
 
 #ifdef ENABLE_DEBUGGERS
 	void consoleOpen();
@@ -238,6 +243,8 @@ private:
 	GameLibrary* m_gameLibrary;
 	PlayerView* m_playerView;
 	MobilePairing* m_mobilePairing = nullptr;
+	QFileSystemWatcher* m_showRequestWatcher = nullptr;
+	bool m_trayQuit = false;
 	QPixmap m_logo{":/res/mgba-1024.png"};
 	ConfigController* m_config;
 	InputController m_inputController;

@@ -133,6 +133,10 @@ MobilePairing::~MobilePairing() {
 	}
 }
 
+bool MobilePairing::serveOnly() {
+	return qEnvironmentVariableIsSet("WILLOW_SERVE_ONLY");
+}
+
 void MobilePairing::open() {
 	start(true);
 	show();
@@ -152,26 +156,20 @@ void MobilePairing::enableTray() {
 	m_trayCopy = menu->addAction(tr("Copy Pairing Link"), this, &MobilePairing::copyLink);
 	m_trayCopy->setEnabled(!m_link->text().isEmpty());
 	menu->addSeparator();
-	const auto showWindow = [window = parentWidget()]() {
-		window->setWindowState(window->windowState() & ~Qt::WindowMinimized);
-		window->show();
-		window->raise();
-		window->activateWindow();
-	};
-	menu->addAction(tr("Open mGBA Willow"), this, showWindow);
-	menu->addAction(tr("Pair iPhone…"), this, [this, showWindow]() {
-		showWindow();
-		open();
-	});
+	menu->addAction(tr("Open mGBA Willow"), this, &MobilePairing::openWillowRequested);
+	// Pairing dialog alone; the library window stays hidden in serve-only mode.
+	menu->addAction(tr("Pair iPhone…"), this, [this]() { open(); });
+	menu->addSeparator();
+	menu->addAction(tr("Quit mGBA Willow"), this, &MobilePairing::quitRequested);
 
 	m_tray = new QSystemTrayIcon(this);
 	m_tray->setContextMenu(menu);
-	connect(m_tray, &QSystemTrayIcon::activated, this, [showWindow](QSystemTrayIcon::ActivationReason reason) {
+	connect(m_tray, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason reason) {
 		if (reason == QSystemTrayIcon::Trigger) {
-			showWindow();
+			emit openWillowRequested();
 		}
 	});
-	connect(m_tray, &QSystemTrayIcon::messageClicked, this, showWindow);
+	connect(m_tray, &QSystemTrayIcon::messageClicked, this, &MobilePairing::openWillowRequested);
 	updateTray();
 	m_tray->show();
 #endif

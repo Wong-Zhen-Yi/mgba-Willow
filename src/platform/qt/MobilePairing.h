@@ -32,8 +32,13 @@ public:
 	// One line for Settings: what Willow Mobile is doing now.
 	QString summary() const { return m_summary; }
 
+	// Sign-in / launcher serve-only mode: tray + Tailscale Serve, no library window.
+	static bool serveOnly();
+
 signals:
 	void summaryChanged(const QString& summary);
+	void openWillowRequested();
+	void quitRequested();
 
 private:
 	enum class Status { OFF, STARTING, READY, UNAVAILABLE };

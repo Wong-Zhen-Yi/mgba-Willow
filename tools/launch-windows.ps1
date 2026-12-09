@@ -1,10 +1,12 @@
 # Windows PowerShell 5.1 compatible; shared by both Windows launchers.
 param(
     [switch]$UseCallerDirectory,
-    # Windows sign-in: open the existing build minimized, without hashing sources.
+    # Windows sign-in: tray + Willow Mobile only (no library window), without hashing sources.
     [switch]$Background,
+    [Alias('Serve')][switch]$ServeOnly,
     [Parameter(ValueFromRemainingArguments = $true)][string[]]$AppArguments
 )
+if ($ServeOnly) { $Background = $true }
 
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -163,12 +165,16 @@ try {
         $buildReady = Join-Path $buildDir 'build-ready'
         $built = (Test-Path -LiteralPath $appPath) -and (Test-Path -LiteralPath $buildReady) -and
             (Test-Path -LiteralPath (Join-Path $msysRoot 'ucrt64\bin\Qt6Core.dll'))
+        $runningApp = Get-Process -Name mGBA -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $appPath }
+        if ($runningApp) {
+            # Raise the existing process (serve-only stays tray-only until this touch).
+            $showDir = Join-Path $env:LOCALAPPDATA 'mgba-willow\ai'
+            New-Item -ItemType Directory -Path $showDir -Force | Out-Null
+            Set-Content -LiteralPath (Join-Path $showDir 'show-window') -Value ''
+            Write-Host 'mGBA is already running. Opening the existing Willow window.'
+            exit 0
+        }
         if ($Background) {
-            # One window serves the phone, so a sign-in launch never opens a second one.
-            if (Get-Process -Name mGBA -ErrorAction SilentlyContinue | Where-Object { $_.Path -eq $appPath }) {
-                Write-Host 'mGBA is already running.'
-                exit 0
-            }
             # Skip the source hash at sign-in; the next normal launch rebuilds changed sources.
             if ($built) { $buildReady = $null }
         }
@@ -200,7 +206,11 @@ try {
         }
         Set-MsysEnvironment
     }
-    Write-Host '[4/4] Opening mGBA with MCP objective updates...'
+    if ($Background) {
+        Write-Host '[4/4] Starting Willow Mobile in the background (tray / Tailscale Serve, no library window)...'
+    } else {
+        Write-Host '[4/4] Opening mGBA with MCP objective updates...'
+    }
     Write-Host 'Connected agents can use set_objective to update the Objective box.'
     Write-Host 'Restart the MCP server after updating this checkout to discover new tools.'
     $startInfo = New-Object System.Diagnostics.ProcessStartInfo
@@ -218,7 +228,13 @@ try {
     $startInfo.Arguments = $quotedArguments -join ' '
     $startInfo.EnvironmentVariables['WILLOW_MOBILE_SCRIPT'] = Join-Path $PSScriptRoot 'mcp\mobile-launch.mjs'
     $startInfo.EnvironmentVariables['WILLOW_AUTOPLAY_SCRIPT'] = Join-Path $PSScriptRoot 'mcp\autoplay.mjs'
-    if ($Background) { $startInfo.EnvironmentVariables['WILLOW_START_MINIMIZED'] = '1' }
+    if ($Background) {
+        $startInfo.EnvironmentVariables['WILLOW_SERVE_ONLY'] = '1'
+        # Private Tailscale IP HTTP so Hermes /pair works when MagicDNS is off on the PC.
+        if (-not $startInfo.EnvironmentVariables['WILLOW_MOBILE_ACCESS']) {
+            $startInfo.EnvironmentVariables['WILLOW_MOBILE_ACCESS'] = 'http'
+        }
+    }
     $appProcess = [Diagnostics.Process]::Start($startInfo)
     if ($appProcess.WaitForExit(2000)) {
         if ($appProcess.ExitCode -ne 0 -or $AppArguments.Count -eq 0) {

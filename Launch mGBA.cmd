@@ -30,8 +30,9 @@ echo For CLI-Anything controls, see agent-harness\cli_anything\mgba_willow\READM
 echo Changed emulator sources will be rebuilt automatically, using every CPU core the machine's memory allows.
 echo To enable mgba in your terminal, run "Launch mGBA.cmd" --install-terminal-command.
 echo The mGBA Willow system tray icon shows when the iPhone link is ready.
-echo To add or update mGBA Willow in Windows Startup apps, run "Launch mGBA.cmd" --install-startup.
-echo Sign-in launches use the last build; run --remove-startup to undo.
+echo To serve Willow Mobile at sign-in without the emulator window, run "Launch mGBA.cmd" --install-startup.
+echo Sign-in uses tray + Tailscale Serve only (last build). Open the GUI later from the tray or this launcher.
+echo Run --remove-startup to undo.
 echo To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC.
 echo Scan the QR code, or click Copy Link below the code and open the link on your phone.
 echo Tap Auto Play on the phone to let a local Ollama model play (default), or Stop Auto Play to stop.

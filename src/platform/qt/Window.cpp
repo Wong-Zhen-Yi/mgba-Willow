@@ -6,6 +6,9 @@
 #include "Window.h"
 #include "AIController.h"
 
+#include <QApplication>
+#include <QDir>
+#include <QFile>
 #include <QKeyEvent>
 #include <QKeySequence>
 #include <QMenuBar>
@@ -13,6 +16,7 @@
 #include <QMimeData>
 #include <QPainter>
 #include <QScreen>
+#include <QStandardPaths>
 #include <QStatusBar>
 #include <QWindow>
 
@@ -174,7 +178,31 @@ Window::Window(CoreManager* manager, ConfigController* config, int playerId, QWi
 		m_mobilePairing = new MobilePairing(this);
 		m_mobilePairing->enableTray();
 		connect(this, &Window::shutdown, m_mobilePairing, &MobilePairing::stop);
+		connect(m_mobilePairing, &MobilePairing::openWillowRequested, this, &Window::reveal);
+		connect(m_mobilePairing, &MobilePairing::quitRequested, this, &Window::quitFromTray);
 		QTimer::singleShot(2000, m_mobilePairing, [this]() { m_mobilePairing->start(); });
+		// A second Launch mGBA touches this file to raise a serve-only process.
+		const QString data =
+		    QDir(QStandardPaths::writableLocation(QStandardPaths::GenericDataLocation)).filePath("mgba-willow/ai");
+		QDir().mkpath(data);
+		const QString showRequest = QDir(data).filePath("show-window");
+		m_showRequestWatcher = new QFileSystemWatcher(this);
+		auto armShowRequest = [this, showRequest]() {
+			if (!QFile::exists(showRequest)) {
+				QFile touch(showRequest);
+				if (!touch.open(QIODevice::WriteOnly)) {
+					return;
+				}
+			}
+			if (!m_showRequestWatcher->files().contains(showRequest)) {
+				m_showRequestWatcher->addPath(showRequest);
+			}
+		};
+		armShowRequest();
+		connect(m_showRequestWatcher, &QFileSystemWatcher::fileChanged, this, [this, armShowRequest]() {
+			reveal();
+			armShowRequest();
+		});
 	}
 	connect(m_gameLibrary, &GameLibrary::settingsRequested, this, [this]() { openSettingsWindow(); });
 #ifdef USE_SQLITE3
@@ -911,7 +939,42 @@ void Window::hideEvent(QHideEvent* event) {
 	}
 }
 
+void Window::reveal() {
+	setWindowState(windowState() & ~Qt::WindowMinimized);
+	show();
+	raise();
+	activateWindow();
+}
+
+void Window::quitFromTray() {
+	m_trayQuit = true;
+	qunsetenv("WILLOW_SERVE_ONLY");
+	QApplication::setQuitOnLastWindowClosed(true);
+	close();
+	// If a ROM is still stopping, gameStopped will close again; quit with the last window then.
+	if (!m_pendingClose) {
+		QApplication::quit();
+	}
+}
+
 void Window::closeEvent(QCloseEvent* event) {
+	// Serve-only: return to the tray and keep Tailscale Serve, unless the user chose Quit.
+	// Do not emit shutdown here — that would stop Willow Mobile while the process stays up.
+	if (MobilePairing::serveOnly() && !m_trayQuit) {
+		if (m_controller) {
+			event->ignore();
+			if (!m_pendingClose) {
+				m_pendingClose = true;
+				m_controller->stop();
+			}
+			return;
+		}
+		// Includes the deferred close after gameStopped while a ROM was open.
+		m_pendingClose = false;
+		hide();
+		event->ignore();
+		return;
+	}
 	emit shutdown();
 	m_config->setQtOption("windowPos", pos(), m_playerId > 0 ? QString("player%0").arg(m_playerId) : QString());
 	m_config->setQtOption("maximized", isMaximized());
@@ -928,6 +991,7 @@ void Window::closeEvent(QCloseEvent* event) {
 		event->ignore();
 		m_pendingClose = true;
 	} else {
+		m_pendingClose = false;
 		m_display.reset();
 	}
 }
@@ -1636,7 +1700,8 @@ void Window::setupMenu(QMenuBar* menubar) {
 #endif
 
 	m_actions.addAction(tr("About..."), "about", openTView<AboutScreen>(), "file")->setRole(Action::Role::ABOUT);
-	m_actions.addAction(tr("E&xit"), "quit", &QApplication::quit, "file", QKeySequence::Quit)->setRole(Action::Role::QUIT);
+	m_actions.addAction(tr("E&xit"), "quit", this, &Window::quitFromTray, "file", QKeySequence::Quit)
+	    ->setRole(Action::Role::QUIT);
 
 	m_actions.addMenu(tr("&Emulation"), "emu");
 	addGameAction(tr("&Reset"), "reset", &CoreController::reset, "emu", QKeySequence("Ctrl+R"));

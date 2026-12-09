@@ -145,8 +145,11 @@ Window* GBAApp::newWindow() {
 	m_windows.append(w);
 	w->setAttribute(Qt::WA_DeleteOnClose);
 	w->loadConfig();
-	// Started at Windows sign-in: serve Willow Mobile from the taskbar until the user opens the window.
-	if (m_windows.count() == 1 && qEnvironmentVariableIsSet("WILLOW_START_MINIMIZED")) {
+	// Sign-in / --background: tray + Willow Mobile only until the user opens the library.
+	if (m_windows.count() == 1 && qEnvironmentVariableIsSet("WILLOW_SERVE_ONLY")) {
+		setQuitOnLastWindowClosed(false);
+		// Keep the env so closing the library returns to the tray instead of quitting.
+	} else if (m_windows.count() == 1 && qEnvironmentVariableIsSet("WILLOW_START_MINIMIZED")) {
 		qunsetenv("WILLOW_START_MINIMIZED");
 		w->showMinimized();
 	} else {

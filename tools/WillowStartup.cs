@@ -32,13 +32,13 @@ internal static class WillowStartup {
             using (Process process = Process.Start(startInfo)) {
                 process.WaitForExit();
                 if (process.ExitCode != 0) {
-                    throw new InvalidOperationException("Willow could not start. See the launcher log at " +
+                    throw new InvalidOperationException("Willow Mobile could not start. See the launcher log at " +
                         Path.Combine(checkout, @"build-auto-windows\launcher.log"));
                 }
             }
             return 0;
         } catch (Exception error) {
-            MessageBox.Show(error.Message, "mGBA Willow", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            MessageBox.Show(error.Message, "mGBA Willow Mobile", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }
     }

@@ -5,6 +5,7 @@
  * file, You can obtain one at http://mozilla.org/MPL/2.0/. */
 #include "MobilePairing.h"
 
+#include <QAction>
 #include <QApplication>
 #include <QBuffer>
 #include <QClipboard>
@@ -13,6 +14,7 @@
 #include <QFile>
 #include <QImage>
 #include <QLineEdit>
+#include <QMenu>
 #include <QPushButton>
 #include <QSystemTrayIcon>
 #include <QTemporaryDir>
@@ -49,6 +51,11 @@ int main(int argc, char** argv) {
 	{
 		// Without the launcher, the dialog should name this platform's launcher.
 		qunsetenv("WILLOW_MOBILE_SCRIPT");
+		qunsetenv("WILLOW_SERVE_ONLY");
+		_check(!MobilePairing::serveOnly(), "Serve-only should be off without WILLOW_SERVE_ONLY");
+		qputenv("WILLOW_SERVE_ONLY", "1");
+		_check(MobilePairing::serveOnly(), "Serve-only should follow WILLOW_SERVE_ONLY");
+		qunsetenv("WILLOW_SERVE_ONLY");
 		MobilePairing unlaunched(nullptr);
 		unlaunched.open();
 #ifdef Q_OS_WIN
@@ -78,11 +85,30 @@ int main(int argc, char** argv) {
 	qputenv("WILLOW_MOBILE_SCRIPT", script.fileName().toUtf8());
 
 	QWidget window;
+	window.hide();
 	MobilePairing pairing(&window);
+	bool quitRequested = false;
+	QObject::connect(&pairing, &MobilePairing::quitRequested, &pairing, [&]() { quitRequested = true; });
 	pairing.enableTray();
 	// Offscreen Linux has no system tray; the Settings summary reports the same states there.
 	auto* tray = pairing.findChild<QSystemTrayIcon*>();
 	_check(tray || !QSystemTrayIcon::isSystemTrayAvailable(), "The tray icon should exist when a tray is available");
+	if (tray) {
+		auto* menu = tray->contextMenu();
+		_check(menu, "The tray should expose a context menu");
+		QAction* pairAction = nullptr;
+		QAction* quitAction = nullptr;
+		for (QAction* action : menu->actions()) {
+			if (action->text() == "Pair iPhone…")
+				pairAction = action;
+			if (action->text() == "Quit mGBA Willow")
+				quitAction = action;
+		}
+		_check(pairAction && quitAction, "The tray should offer Pair iPhone and Quit without opening the library first");
+		quitAction->trigger();
+		_check(quitRequested, "Quit should ask the window to leave serve-only mode");
+		_check(!window.isVisible(), "Quit must not force the library window open");
+	}
 	const auto is = [&](const char* state, const char* summary) {
 		return tray ? tray->toolTip().endsWith(state) : pairing.summary().startsWith(summary);
 	};
@@ -105,6 +131,7 @@ int main(int argc, char** argv) {
 		copied = QApplication::clipboard()->text() == link->text() && copy->text() == "Copied";
 	});
 	pairing.open();
+	_check(!window.isVisible(), "Opening the pairing dialog should not show a hidden parent window");
 	QElapsedTimer timeout;
 	timeout.start();
 	while (!is("is unavailable", "Willow Mobile stopped.") && timeout.elapsed() < 5000) {
