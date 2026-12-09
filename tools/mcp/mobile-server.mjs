@@ -24,7 +24,7 @@ export function isTailscaleIPv4(ip) {
   return isIPv4(ip) && ip.startsWith('100.') && (+ip.split('.')[1] & 0xc0) === 64;
 }
 
-// Loopback HTTP behind Tailscale Funnel/Serve, which terminates HTTPS (or forwards raw TCP for the numeric-IP fallback).
+// Loopback HTTP behind tailnet-only Tailscale Serve, which terminates HTTPS (or forwards raw TCP for the numeric-IP fallback).
 export async function createMobileServer({ origin, token, pid, directory }) {
   const host = new URL(origin).host;
   const proof = Buffer.from(token);
@@ -39,7 +39,7 @@ export async function createMobileServer({ origin, token, pid, directory }) {
   });
   const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 });
   let controller;
-  // Funnel makes the page public: evict the oldest unpaired socket so strangers cannot fill every slot.
+  // Tailnet peers can still open the page: evict the oldest unpaired socket so they cannot fill every slot.
   const unpaired = new Set();
   const candidates = async () => (await descriptors(directory)).filter(descriptor => descriptor.pid === pid);
   const gameId = /^[0-9a-f]{20}$/;

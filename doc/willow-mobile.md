@@ -119,36 +119,38 @@ renderer. The bridge's `session` reply shows the active `renderer`.
 
 ## Connection modes
 
-Willow uses private Tailscale Serve HTTPS when the tailnet has certificates.
-It falls back to the PC’s numeric Tailscale IP when certificates are unavailable.
-Set `WILLOW_MOBILE_ACCESS` before launching Willow to choose a mode:
+Willow Mobile stays inside your Tailscale tailnet. It never uses Funnel, public
+links or LAN addresses. Willow uses private Tailscale Serve HTTPS when the
+tailnet has certificates. It falls back to the PC's numeric Tailscale IP when
+certificates are unavailable. Set `WILLOW_MOBILE_ACCESS` before launching Willow
+to choose a mode:
 
-- `tailnet`: HTTPS on port 9444, reachable only from your tailnet. Turn on
-  **Use Tailscale DNS** in the iPhone’s Tailscale app to resolve the `ts.net` name.
-- `http`: HTTP on the PC’s numeric Tailscale IP, port 9444. WireGuard still
-  encrypts traffic between the devices.
-- `funnel`: opt in to [Tailscale Funnel](https://tailscale.com/docs/features/tailscale-funnel).
-  Funnel publishes a public link that the phone can open without Tailscale.
+- `tailnet` (default): HTTPS on port 9444, reachable only from your tailnet. Turn on
+  **Use Tailscale DNS** in the iPhone's Tailscale app to resolve the `ts.net` name.
+- `http`: HTTP on the PC's numeric Tailscale IP, port 9444. Only tailnet devices can
+  reach that address. WireGuard still encrypts traffic between the devices.
 
-Funnel only allows ports 443, 8443 and 10000. Willow uses the first one that no
-other Serve or Funnel configuration on the PC already uses. The first start
-can take up to a minute while Tailscale publishes the name and fetches the
-certificate. Willow waits for both before it shows the QR code.
+`WILLOW_MOBILE_ACCESS=funnel` is refused. If Tailscale Funnel is already enabled
+for the Willow port, pairing stops until you run `tailscale funnel <port> off`.
 
-The page is public while pairing is on, so access depends on the pairing code
-in the link. The code is 192 random bits and lives in the URL fragment, which
-browsers never send to the server. Only one phone can control a game at a time.
-Connections that do not pair within five seconds are closed. The oldest
-unpaired connection is closed whenever more than eight are waiting, so
-strangers cannot block the phone from pairing.
+The pairing stays valid after Willow or the PC restarts, so the iPhone does not
+need a new QR code each time. Willow stores the pairing token in `pairing.json`
+in its data folder (`%LOCALAPPDATA%\mgba-willow\mobile` on Windows,
+`~/.local/share/mgba-willow/mobile` on Linux). To revoke every paired iPhone, quit
+Willow and delete that file. The next **Pair iPhone** creates a new QR code, and
+old links stop working.
+
+The token is 192 random bits and lives in the URL fragment, which browsers never
+send to the server. Only one phone can control a game at a time. Connections
+that do not pair within five seconds are closed. The oldest unpaired connection
+is closed whenever more than eight are waiting, so other tailnet devices cannot
+block the phone from pairing.
 
 ## Troubleshooting
 
 - **The QR code never appears:** check that Tailscale is connected on the PC
-  and retry. For `funnel`, also check HTTPS and Funnel access in the Tailscale
-  admin console.
-- **Port already in use:** set `WILLOW_MOBILE_PORT`. For Funnel it must be 443,
-  8443 or 10000.
+  and retry, and that HTTPS certificates are enabled in the Tailscale admin console.
+- **Port already in use:** set `WILLOW_MOBILE_PORT` to a free port from 1024 to 65535.
 - **Page doesn't load in `tailnet` mode:** turn on **Use Tailscale DNS** on the
   iPhone, or set `WILLOW_MOBILE_ACCESS=http` before launching Willow.
 - **The phone can't see the game:** keep **AI → MCP Enabled** checked in

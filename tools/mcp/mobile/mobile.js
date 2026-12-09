@@ -38,11 +38,22 @@ const keyMap = new Map([
   ['KeyA', 512], ['KeyS', 256],
 ]);
 
+// The pairing persists on the phone until it is forgotten or the PC's pairing is reset.
+function storedToken() {
+  try { return localStorage.getItem('willow-pair'); } catch { return null; }
+}
+function storeToken(value) {
+  try {
+    if (value) localStorage.setItem('willow-pair', value);
+    else localStorage.removeItem('willow-pair');
+  } catch {}
+}
+
 const fragment = new URLSearchParams(location.hash.slice(1));
-let token = fragment.get('pair') || sessionStorage.getItem('willow-pair');
+let token = fragment.get('pair') || storedToken();
 if (fragment.has('pair')) {
   history.replaceState(null, '', '/');
-  if (token) sessionStorage.setItem('willow-pair', token);
+  if (token) storeToken(token);
 }
 
 let socket;
@@ -630,7 +641,7 @@ byId('unpair-confirm').onclick = () => {
   if (attached) send({ type: 'disconnect' });
   wanted = null;
   token = null;
-  sessionStorage.removeItem('willow-pair');
+  storeToken(null);
   clearArtwork();
   socket?.close();
   closeSettings();
@@ -811,12 +822,12 @@ function connect() {
     } else if (code === 4001) {
       token = null;
       renderConnection();
-      sessionStorage.removeItem('willow-pair');
+      storeToken(null);
       document.body.dataset.page = 'picker';
       clearArtwork();
       library.replaceChildren();
       resume.hidden = search.hidden = true;
-      setPickerStatus('This pairing link has expired. In Willow on the PC, choose Pair iPhone and scan the new QR code.');
+      setPickerStatus('This phone is no longer paired with Willow on this PC. In Willow, choose Pair iPhone and scan the QR code again.');
     } else if (code === 4002) {
       // A tab Safari just backgrounded can hold the slot for a few seconds.
       busySince ||= Date.now();

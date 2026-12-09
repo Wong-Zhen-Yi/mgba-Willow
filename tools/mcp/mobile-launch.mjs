@@ -1,21 +1,22 @@
 import { execFile, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import https from 'node:https';
-import { access } from 'node:fs/promises';
+import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
+import os from 'node:os';
 import path from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { isIPv4 } from 'node:net';
-import { Resolver } from 'node:dns/promises';
 
 const [pidArgument, tailscale, connectionOption] = process.argv.slice(2);
 const pid = Number(pidArgument);
 const requestedPort = process.env.WILLOW_MOBILE_PORT === undefined ? undefined : Number(process.env.WILLOW_MOBILE_PORT);
 const requestedAccess = process.env.WILLOW_MOBILE_ACCESS;
-// Tailscale only lets Funnel listen on these ports.
-const funnelPorts = [443, 8443, 10000];
+// Same data folder as the bridge descriptors. WILLOW_MOBILE_DATA only redirects it for tests.
+const stateDirectory = process.env.WILLOW_MOBILE_DATA ||
+  path.join(process.env.LOCALAPPDATA || path.join(os.homedir(), '.local', 'share'), 'mgba-willow', 'mobile');
 const exec = promisify(execFile);
 const isTailscaleIPv4 = ip => isIPv4(ip) && ip.startsWith('100.') && (+ip.split('.')[1] & 0xc0) === 64;
 let port;
@@ -95,43 +96,40 @@ async function serveStatus() {
 }
 
 function portInUse(config, candidate) {
-  return [config, ...Object.values(config.Foreground ?? {})].some(record => record.TCP?.[candidate]);
+  // Serve HTTPS lives under Web (`host` or `host:port`); TCP Serve uses TCP.
+  const webOccupied = key => candidate === 443 ? !key.includes(':') || key.endsWith(':443') : key.endsWith(`:${candidate}`);
+  const occupied = record => record.TCP?.[candidate] || Object.keys(record.Web ?? {}).some(webOccupied);
+  return [config, ...Object.values(config.Foreground ?? {})].some(occupied);
 }
 
-// funnel: public ts.net name, so the phone needs no Tailscale DNS; tailnet: private ts.net
-// name (phone must use MagicDNS); http: numeric tailnet IP without TLS. Tailscale issues
-// and renews the certificate for both HTTPS modes.
+// Willow Mobile never leaves the tailnet. tailnet: Serve HTTPS on this PC's ts.net name (the phone
+// needs Tailscale DNS); http: plain HTTP on this PC's Tailscale IP, used only when certificates are
+// unavailable. Funnel and LAN addresses are never offered.
 async function chooseRoute(status) {
   const host = status.Self?.DNSName?.replace(/\.$/, '');
   const ip = status.Self?.TailscaleIPs?.find(isTailscaleIPv4);
   if (!ip) throw new Error('Tailscale did not provide an IPv4 address.');
   const certificate = Boolean(host && status.CertDomains?.includes(host));
-  const funnel = certificate && 'funnel' in (status.Self?.CapMap ?? {});
   const access = requestedAccess ?? (certificate ? 'tailnet' : 'http');
-  if (!['funnel', 'tailnet', 'http'].includes(access)) {
-    throw new Error('WILLOW_MOBILE_ACCESS must be funnel, tailnet or http.');
+  if (access === 'funnel') {
+    throw new Error('Willow Mobile is limited to your Tailscale tailnet. Funnel is not supported; use tailnet or http.');
   }
-  if (access !== 'http' && !certificate) {
+  if (!['tailnet', 'http'].includes(access)) {
+    throw new Error('WILLOW_MOBILE_ACCESS must be tailnet or http.');
+  }
+  if (access === 'tailnet' && !certificate) {
     throw new Error('Turn on HTTPS certificates in the Tailscale admin console (DNS page), then retry.');
   }
-  if (access === 'funnel' && !funnel) {
-    throw new Error('Allow Tailscale Funnel for this PC in your tailnet policy, or set WILLOW_MOBILE_ACCESS=tailnet.');
-  }
   const config = await serveStatus();
-  if (access === 'funnel') {
-    if (requestedPort !== undefined && !funnelPorts.includes(requestedPort)) {
-      throw new Error(`For Funnel, WILLOW_MOBILE_PORT must be ${funnelPorts.join(', ')}.`);
-    }
-    port = (requestedPort === undefined ? funnelPorts : [requestedPort]).find(candidate => !portInUse(config, candidate));
-    if (!port) throw new Error(`Tailscale Funnel ports ${funnelPorts.join(', ')} are all in use. Free one, then retry.`);
-  } else {
-    port = requestedPort ?? 9444;
-    if (!Number.isInteger(port) || port < 1024 || port > 65535) {
-      throw new Error('WILLOW_MOBILE_PORT must be a port between 1024 and 65535.');
-    }
-    if (portInUse(config, port)) {
-      throw new Error(`Tailscale port ${port} is already in use. Set WILLOW_MOBILE_PORT to a free port.`);
-    }
+  port = requestedPort ?? 9444;
+  if (!Number.isInteger(port) || port < 1024 || port > 65535) {
+    throw new Error('WILLOW_MOBILE_PORT must be a port between 1024 and 65535.');
+  }
+  if (portInUse(config, port)) {
+    throw new Error(`Tailscale port ${port} is already in use. Set WILLOW_MOBILE_PORT to a free port.`);
+  }
+  if (access === 'tailnet' && config.AllowFunnel?.[`${host}:${port}`] === true) {
+    throw new Error(`Tailscale Funnel is public on port ${port}. Run "tailscale funnel ${port} off", then retry.`);
   }
   const suffix = port === 443 ? '' : `:${port}`;
   return access === 'http' ?
@@ -139,16 +137,31 @@ async function chooseRoute(status) {
     { access, origin: `https://${host}${suffix}`, ip, host };
 }
 
+// The token is permanent: it lives in pairing.json, so a restarted PC and an already-paired phone
+// keep working. Delete that file to revoke every paired phone; the next launch makes a new token.
+async function pairingToken() {
+  const file = path.join(stateDirectory, 'pairing.json');
+  try {
+    const { token } = JSON.parse(await readFile(file, 'utf8'));
+    if (typeof token === 'string' && /^[\w-]{32}$/.test(token)) return token;
+  } catch {}
+  const token = randomBytes(24).toString('base64url');
+  await mkdir(stateDirectory, { recursive: true, mode: 0o700 });
+  const temporary = `${file}.${process.pid}.tmp`;
+  await writeFile(temporary, JSON.stringify({ token }) + '\n', { mode: 0o600 });
+  await rename(temporary, file);
+  return token;
+}
+
 async function startForward(localPort, { access, host }) {
   const address = `127.0.0.1:${localPort}`;
   const key = `${host}:${port}`;
   const forwarded = record => access === 'http' ?
     record.TCP?.[port]?.TCPForward === address :
-    record.Web?.[key]?.Handlers?.['/']?.Proxy === `http://${address}` &&
-      (access !== 'funnel' || record.AllowFunnel?.[key] === true);
-  // Foreground Serve/Funnel removes this one forward when the CLI exits.
+    record.Web?.[key]?.Handlers?.['/']?.Proxy === `http://${address}` && record.AllowFunnel?.[key] !== true;
+  // Foreground Serve removes this one forward when the CLI exits.
   const args = access === 'http' ? ['serve', `--tcp=${port}`, `tcp://${address}`] :
-    [access === 'funnel' ? 'funnel' : 'serve', `--https=${port}`, `http://${address}`];
+    ['serve', `--https=${port}`, `http://${address}`];
   serve = spawn(tailscale, args, { windowsHide: true });
   serve.stdout.resume();
   let problem = '';
@@ -184,25 +197,12 @@ function probe(origin, address) {
   });
 }
 
-// Funnel publishes the ts.net name in public DNS; wait until the phone can look it up.
-async function publicAddress(host) {
-  const resolver = new Resolver({ timeout: 3000, tries: 1 });
-  resolver.setServers(['1.1.1.1', '8.8.8.8']);
-  report('progress', { message: 'Publishing the Willow Mobile link with Tailscale Funnel…' });
-  for (let attempt = 0; attempt < 60 && !stopping; attempt++) {
-    try { return (await resolver.resolve4(host))[0]; } catch {}
-    await delay(3000);
-  }
-  if (!stopping) throw new Error('Tailscale Funnel did not publish the link. Check Funnel in the Tailscale admin console.');
-}
-
 // The first HTTPS request makes Tailscale fetch the certificate; do it before the phone scans.
 async function warmCertificate(route) {
-  const address = route.access === 'funnel' ? await publicAddress(route.host) : route.ip;
   if (stopping) return;
   report('progress', { message: 'Preparing the Tailscale HTTPS certificate…' });
   for (let attempt = 0; attempt < 5 && !stopping; attempt++) {
-    if (await probe(route.origin, address)) return;
+    if (await probe(route.origin, route.ip)) return;
     await delay(2000);
   }
   if (!stopping) throw new Error('Tailscale could not serve HTTPS. Check that HTTPS certificates are enabled for your tailnet.');
@@ -243,12 +243,15 @@ try {
       import('qrcode'), import('./mobile-server.mjs'),
     ]);
     const { origin } = route;
-    const token = randomBytes(24).toString('base64url');
+    const token = await pairingToken();
     const link = `${origin}/#pair=${token}`;
     const qr = await QRCode.toBuffer(link, { scale: 6, margin: 4, errorCorrectionLevel: 'M' });
     mobile = await createMobileServer({ origin, token, pid });
     await startForward(await listen(mobile.server), route);
-    if (route.access !== 'http' && !stopping) await warmCertificate(route);
+    // Tests set WILLOW_MOBILE_SKIP_CERT_WARM: the fake Tailscale CLI cannot terminate HTTPS.
+    if (route.access !== 'http' && !stopping && process.env.WILLOW_MOBILE_SKIP_CERT_WARM !== '1') {
+      await warmCertificate(route);
+    }
     if (!stopping) {
       report('ready', { origin, link, access: route.access, qr: qr.toString('base64') });
       monitor = setInterval(() => { if (!emulatorRunning()) stop(); }, 2000);

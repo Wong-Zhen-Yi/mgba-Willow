@@ -50,7 +50,7 @@ echo "Tap Auto Play on the phone to let a local Ollama model play (default), or 
 echo "Local Auto Play needs Ollama (ollama pull qwen3-vl:8b-instruct). Codex/Pi models still need their CLIs and sign-in."
 echo "Tap Settings on the phone to choose a layout or adjust game speed, Auto Play, video and buttons."
 echo "Settings on the PC is one page: Willow options first, then the emulator; use the sidebar or Ctrl+F to find a setting."
-echo "Willow checks the PC connection to Tailscale before showing the QR code. Phone access stays inside your tailnet by default."
+echo "Willow checks the PC connection to Tailscale before showing the QR code. Phone access stays inside your Tailscale tailnet, and the pairing is kept until you delete pairing.json."
 echo "Auto video tries NVIDIA NVENC HEVC when the browser supports it, then H.264 (NVENC, then x264), with a PNG fallback."
 echo "If the phone cannot get a picture, check Settings / Video on the phone for the stream status."
 echo "GBA games render on the GPU with OpenGL; Willow uses the software renderer while an AI agent has control."

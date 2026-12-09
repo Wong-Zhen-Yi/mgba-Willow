@@ -41,7 +41,7 @@ The notes below add Claude-specific, Windows-specific details to AGENTS.md.
 - Linux does not lock a running binary, so rebuilding while mGBA runs is safe;
   restart mGBA to pick up the new build.
 - The bridge uses a Unix socket in `$TMPDIR` and descriptors in
-  `~/.local/share/mgba-willow/ai/sessions`. Tailscale Serve/Funnel needs
+  `~/.local/share/mgba-willow/ai/sessions`. Tailscale Serve needs
   `tailscale set --operator=$USER`.
 
 ## MCP server (`tools/mcp/`)
@@ -70,12 +70,16 @@ User docs: `doc/willow-mobile.md`. Moving parts:
 - `MobilePairing.cpp` (Qt dialog) starts `node mobile-launch.mjs <pid>
   <tailscale.exe>` and reads JSON lines from it (`progress`, `error`, `ready`
   with `origin`, `link`, `access` and `qr`).
-- `mobile-launch.mjs` chooses the access mode. It defaults to **Funnel**
-  (public `ts.net` HTTPS on port 443, 8443 or 10000, whichever is free), then
-  falls back to `tailnet` (Serve HTTPS on 9444), then `http` (numeric
-  Tailscale IP). `WILLOW_MOBILE_ACCESS` and `WILLOW_MOBILE_PORT` override it.
-  Serve or Funnel runs in the foreground, so the forward disappears when the
-  script exits.
+- `mobile-launch.mjs` chooses the access mode, tailnet only. It defaults to
+  `tailnet` (Serve HTTPS on 9444), then `http` (this PC's Tailscale IP) when
+  certificates are unavailable. Funnel and LAN addresses are never used;
+  `WILLOW_MOBILE_ACCESS=funnel` is refused. `WILLOW_MOBILE_ACCESS` and
+  `WILLOW_MOBILE_PORT` override the mode and port. Serve runs in the foreground,
+  so the forward disappears when the script exits.
+- The pairing token is permanent. `mobile-launch.mjs` keeps it in
+  `<data>/mgba-willow/mobile/pairing.json` (`WILLOW_MOBILE_DATA` overrides the
+  folder for tests). Deleting that file revokes every paired phone. The phone
+  keeps the pairing in `localStorage`.
 - The script stops when its **stdin closes**. To run it by hand, keep stdin
   open with a wrapper; a plain `node … &` exits at once.
 - `mobile-server.mjs` is the loopback HTTP and WebSocket server. It checks the
@@ -98,7 +102,7 @@ User docs: `doc/willow-mobile.md`. Moving parts:
 - On this machine Tailscale DNS is off (`CorpDNS: false`), so the PC can't
   resolve its own `ts.net` name. Test with
   `curl --resolve <host>:<port>:<ip>`, or connect by IP with `servername` set.
-  Phones may also have Tailscale DNS off, which is why Funnel is the default.
+  Phones need Tailscale DNS for the `tailnet` ts.net name, or use `http` mode.
 - To test the UI in a viewport, serve a loopback copy with
   `createMobileServer({ origin: 'http://127.0.0.1:<port>', token, pid })` and
   open it with the preview tools. The Host check rejects plain loopback URLs

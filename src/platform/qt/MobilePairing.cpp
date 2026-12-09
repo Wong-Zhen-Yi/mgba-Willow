@@ -343,11 +343,10 @@ void MobilePairing::readUpdates() {
 				setStatus(Status::UNAVAILABLE, tr("Could not load the pairing QR code."));
 				return;
 			}
-			// Funnel links are public, so the other device does not need Tailscale for them.
-			const auto steps = update.value("access").toString() == "funnel" ?
-			    tr("Scan this code with your iPhone Camera, or copy the link and open it on another device. Keep it "
-			       "private: anyone with the link can pair.") :
-			    tr("Connect your iPhone to Tailscale, then scan this code with Camera or open the copied link.");
+			// Willow Mobile is tailnet-only, so the iPhone must be connected to the same Tailscale tailnet.
+			const auto steps = tr("Connect your iPhone to Tailscale, then scan this code with Camera or open the copied "
+			                      "link. The pairing stays valid until you delete pairing.json "
+			                      "(%LOCALAPPDATA%\\mgba-willow\\mobile on Windows, ~/.local/share/mgba-willow/mobile on Linux).");
 			const auto origin = update.value("origin").toString();
 			const auto link = update.value("link").toString();
 			m_retryDelay = 0;
