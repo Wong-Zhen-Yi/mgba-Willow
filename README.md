@@ -202,7 +202,7 @@ Run this once from the checkout folder to add a double-click **mGBA Willow** ico
 
 Double-click the icon (or run `./"Launch mGBA.sh"`). The first launch installs the Qt 6, SDL2, FFmpeg and compiler packages with `apt` (it asks for your password if needed), builds this checkout into `build-auto-linux`, installs the MCP server's Node packages, and opens mGBA. Later launches rebuild only when `src/`, `include/` or `res/` change. The setup log is `build-auto-linux/launcher.log` and the app's output is `build-auto-linux/mgba.log`. Tested on Ubuntu 26.04; Ubuntu 24.04 or newer and Debian 13 are expected to work.
 
-Other options: `--install-terminal-command` links an `mgba` command into `~/.local/bin`, `--install-startup` opens Willow minimized at sign-in through `~/.config/autostart`, and `--remove-startup` undoes it. iPhone pairing needs Node.js 20 or newer and Tailscale; allow your user to run Tailscale Serve and Funnel once with `sudo tailscale set --operator=$USER`.
+Other options: `--install-terminal-command` links an `mgba` command into `~/.local/bin`, `--install-startup` starts Willow Mobile at sign-in in serve-only mode (tray + Tailscale Serve, no emulator window) through `~/.config/autostart`, and `--remove-startup` undoes it. iPhone pairing needs Node.js 20 or newer and Tailscale; allow your user to run Tailscale Serve once with `sudo tailscale set --operator=$USER`.
 
 #### Docker building
 

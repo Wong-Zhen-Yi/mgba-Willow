@@ -2,11 +2,12 @@
 # Linux counterpart of tools/launch-windows.ps1, shared by "Launch mGBA.sh",
 # the desktop entry and the mgba terminal command.
 #
-#   launch-linux.sh [--caller-directory] [--background] [--] [ROM or mGBA arguments...]
+#   launch-linux.sh [--caller-directory] [--background|--serve] [--] [ROM or mGBA arguments...]
 #
 # Installs the Ubuntu/Debian build dependencies once, rebuilds
 # build-auto-linux/ whenever src/, include/, res/ or the build recipe changes,
 # then starts mgba-qt with the Willow MCP and phone scripts.
+# --background / --serve: tray + Willow Mobile only (no library window); used at sign-in.
 set -euo pipefail
 
 script_dir=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)
@@ -19,11 +20,12 @@ packages_ready="$build_dir/packages-ready-v1"
 use_caller_directory=0
 background=0
 caller_directory=$(pwd)
+show_request="${XDG_DATA_HOME:-$HOME/.local/share}/mgba-willow/ai/show-window"
 
 while (($#)); do
 	case "$1" in
 	--caller-directory) use_caller_directory=1 ;;
-	--background) background=1 ;;
+	--background|--serve) background=1 ;;
 	--) shift; break ;;
 	*) break ;;
 	esac
@@ -114,13 +116,23 @@ build_recipe() {
 	) | sha256sum | cut -d' ' -f1
 }
 
-recipe=""
-if ((background)) && [[ -x $app_path && -f $build_ready ]]; then
-	# Sign-in launch: one window serves the phone, and the source hash is skipped.
+raise_running() {
 	if pgrep -f "^$app_path( |$)" >/dev/null; then
-		echo "mGBA is already running."
-		exit 0
+		mkdir -p -- "$(dirname -- "$show_request")"
+		: >"$show_request"
+		echo "mGBA is already running. Opening the existing Willow window."
+		return 0
 	fi
+	return 1
+}
+
+recipe=""
+if raise_running; then
+	exit 0
+fi
+if ((background)) && [[ -x $app_path && -f $build_ready ]]; then
+	# Sign-in launch: tray + Serve only; skip the source hash so login stays fast.
+	:
 else
 	recipe=$(build_recipe)
 	if [[ ! -x $app_path || $(cat "$build_ready" 2>/dev/null) != "$recipe" ]]; then
@@ -154,12 +166,21 @@ elif command -v npm >/dev/null && [[ ! -d $mcp_dir/node_modules ]]; then
 fi
 command -v tailscale >/dev/null || echo "Tailscale was not found; install it to play from your iPhone."
 
-echo "[4/4] Opening mGBA with MCP objective updates..."
+if ((background)); then
+	echo "[4/4] Starting Willow Mobile in the background (tray / Tailscale Serve, no library window)..."
+else
+	echo "[4/4] Opening mGBA with MCP objective updates..."
+fi
 echo "Connected agents can use set_objective to update the Objective box."
 echo "Restart the MCP server after updating this checkout to discover new tools."
 export WILLOW_MOBILE_SCRIPT="$mcp_dir/mobile-launch.mjs"
 export WILLOW_AUTOPLAY_SCRIPT="$mcp_dir/autoplay.mjs"
-((background)) && export WILLOW_START_MINIMIZED=1
+if ((background)); then
+	export WILLOW_SERVE_ONLY=1
+	# Private Tailscale IP HTTP so Hermes /pair works when MagicDNS is off on the PC.
+	# Override with WILLOW_MOBILE_ACCESS=tailnet if Serve HTTPS is preferred.
+	export WILLOW_MOBILE_ACCESS="${WILLOW_MOBILE_ACCESS:-http}"
+fi
 if ((use_caller_directory)); then cd "$caller_directory"; else cd "$build_dir/qt"; fi
 
 app_log="$build_dir/mgba.log"

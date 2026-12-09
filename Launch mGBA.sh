@@ -40,8 +40,9 @@ echo "Builds use every CPU core the machine's memory allows, parallel link-time 
 echo 'To add the double-click desktop icon and menu entry, run ./"Launch mGBA.sh" --install-desktop'
 echo 'To enable mgba in your terminal, run ./"Launch mGBA.sh" --install-terminal-command'
 echo "The mGBA Willow system tray icon shows when the iPhone link is ready."
-echo 'To open mGBA Willow minimized at sign-in, run ./"Launch mGBA.sh" --install-startup'
-echo 'Sign-in launches use the last build. To undo, run ./"Launch mGBA.sh" --remove-startup'
+echo 'To serve Willow Mobile at sign-in without the emulator window, run ./"Launch mGBA.sh" --install-startup'
+echo 'Sign-in uses tray + Tailscale Serve only (last build). Open the GUI later from the tray or this launcher.'
+echo 'To undo, run ./"Launch mGBA.sh" --remove-startup'
 echo "To pair an iPhone, connect it to Tailscale and click Pair iPhone on the PC."
 echo "Scan the QR code, or click Copy Link below the code and open the link on your phone."
 echo "MCP agents and iPhone pairing need Node.js 20 or newer."

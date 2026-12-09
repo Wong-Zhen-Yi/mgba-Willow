@@ -67,6 +67,13 @@ The notes below add Claude-specific, Windows-specific details to AGENTS.md.
 
 User docs: `doc/willow-mobile.md`. Moving parts:
 
+- Serve-only / sign-in: `Launch mGBA.sh --install-startup` (and Windows
+  `--install-startup`) starts `launch-*.sh|--background` with
+  `WILLOW_SERVE_ONLY=1` — tray + Tailscale Serve, no library window. Closing
+  the library returns to the tray; tray **Quit** or a second Launch (touches
+  `~/.local/share/mgba-willow/ai/show-window`) hands off to the full GUI.
+  Serve-only defaults `WILLOW_MOBILE_ACCESS=http` so Hermes `/pair` works when
+  MagicDNS is off.
 - `MobilePairing.cpp` (Qt dialog) starts `node mobile-launch.mjs <pid>
   <tailscale.exe>` and reads JSON lines from it (`progress`, `error`, `ready`
   with `origin`, `link`, `access` and `qr`).
@@ -75,7 +82,8 @@ User docs: `doc/willow-mobile.md`. Moving parts:
   certificates are unavailable. Funnel and LAN addresses are never used;
   `WILLOW_MOBILE_ACCESS=funnel` is refused. `WILLOW_MOBILE_ACCESS` and
   `WILLOW_MOBILE_PORT` override the mode and port. Serve runs in the foreground,
-  so the forward disappears when the script exits.
+  so the forward disappears when the script exits. Serve-only launchers default
+  `WILLOW_MOBILE_ACCESS=http` so Hermes `/pair` works when MagicDNS is off.
 - The pairing token is permanent. `mobile-launch.mjs` keeps it in
   `<data>/mgba-willow/mobile/pairing.json` (`WILLOW_MOBILE_DATA` overrides the
   folder for tests). Deleting that file revokes every paired phone. The phone
@@ -97,8 +105,8 @@ User docs: `doc/willow-mobile.md`. Moving parts:
   `Window::changeRenderer`), because only software frames are `atomic:true`.
 - `mobile/` holds the phone UI. The game picker (the PC's ROM library) is the
   first page and the GBA screen with the gamepad is the second. The server
-  reads these files once at startup, so restart pairing to see UI edits; that
-  also creates a new token.
+  reads these files once at startup, so restart pairing to see UI edits. The
+  pairing token in `pairing.json` is reused across restarts.
 - On this machine Tailscale DNS is off (`CorpDNS: false`), so the PC can't
   resolve its own `ts.net` name. Test with
   `curl --resolve <host>:<port>:<ip>`, or connect by IP with `servername` set.

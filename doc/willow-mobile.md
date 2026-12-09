@@ -18,17 +18,30 @@ Audio plays on the PC.
    client. Open Tailscale on the PC if it needs you to sign in. The QR code
    appears when the link is ready.
 
-   Run `"Launch mGBA.cmd" --install-startup` to add or update **mGBA Willow**
-   in Windows Startup apps. Willow opens minimized when you sign in and uses
-   the last build. The next normal launch still rebuilds changed sources.
-   `"Launch mGBA.cmd" --remove-startup` removes the startup entry. On Linux,
-   `./"Launch mGBA.sh" --install-startup` and `--remove-startup` do the same
-   through `~/.config/autostart`.
+   Run `"Launch mGBA.cmd" --install-startup` to add or update **mGBA Willow
+   Mobile** in Windows Startup apps. At sign-in Willow starts in **serve-only**
+   mode: Tailscale Serve and the tray icon only — no library or emulator
+   window. It uses the last build; the next normal launch still rebuilds
+   changed sources. `"Launch mGBA.cmd" --remove-startup` removes the startup
+   entry. On Linux, `./"Launch mGBA.sh" --install-startup` and
+   `--remove-startup` do the same through `~/.config/autostart`. You can also
+   start serve-only by hand with `./"Launch mGBA.sh" --background` (or
+   `--serve`).
+
+   After login, Hermes `/pair` (or `python3 ~/.hermes/skills/pair/links.py mgba`)
+   can resolve the **private** Willow Mobile URL while no GUI is open. Serve-only
+   defaults to Tailscale IP HTTP (`WILLOW_MOBILE_ACCESS=http`) so the PC can
+   discover the page even when MagicDNS is off; set `WILLOW_MOBILE_ACCESS=tailnet`
+   to use Serve HTTPS instead. Open the full app later with the normal launcher
+   or **Open mGBA Willow** in the tray; a second launch raises the existing
+   process instead of starting another.
 
    The **mGBA Willow** system tray icon turns green and shows a notification
    when Willow Mobile is ready. Hover over the icon to check the server
-   status, or right-click it to open Willow or pair an iPhone. Windows may
-   place the icon in the hidden icons menu next to the clock.
+   status, or right-click it to copy the pairing link, pair an iPhone, open
+   the library, or quit. Windows may place the icon in the hidden icons menu
+   next to the clock. In serve-only mode, closing the library returns to the
+   tray and keeps the phone link up.
 3. Scan the QR code with the iPhone Camera and open the link in any browser.
    You can also click **Copy Link** under the QR code (or **Copy Pairing
    Link** in the tray menu) and send the link to the phone or another device
@@ -52,15 +65,15 @@ while the game is paused and keeps running on the PC if you return to **Games**
 or close the mobile page.
 
 You can close the pairing dialog after scanning. Mobile access stays on while
-Willow is open. To turn it off, click **Stop** in **Pair iPhone** or close
+Willow is open. To turn it off, click **Stop** in **Pair iPhone** or quit
 Willow. If Tailscale is not connected yet, or the link stops working, Willow
 tries again after 30 seconds, then waits twice as long each time, up to five
 minutes. Nothing runs between attempts, and while it waits for a phone, the
 server only listens for connections. **Games** on the phone
 releases control and returns to the game list. The game keeps running on the
-PC. Starting mobile access again creates a
-new pairing code. Anyone with the current link can pair, so keep the QR code
-private.
+PC. The pairing token is reused when mobile access starts again, so the phone
+keeps working without a new QR code. Anyone with the current link can pair, so
+keep the QR code private.
 
 ## Settings
 

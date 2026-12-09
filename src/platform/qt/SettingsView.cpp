@@ -669,15 +669,17 @@ QWidget* SettingsView::createWillowPage() {
 	pairRow->addStretch(1);
 	mobileForm->addRow(QString(), pairRow);
 #ifdef Q_OS_WIN
-	m_startAtSignIn = new QCheckBox(tr("Open Willow minimized when you sign in to Windows"), mobile);
+	m_startAtSignIn = new QCheckBox(tr("Start Willow Mobile at sign-in (tray only, no emulator window)"), mobile);
 	const QString launcherName = QStringLiteral("Launch mGBA.cmd");
 #else
-	m_startAtSignIn = new QCheckBox(tr("Open Willow minimized when you sign in"), mobile);
+	m_startAtSignIn = new QCheckBox(tr("Start Willow Mobile at sign-in (tray only, no emulator window)"), mobile);
 	const QString launcherName = QStringLiteral("Launch mGBA.sh");
 #endif
 	mobileForm->addRow(m_startAtSignIn);
 	QLabel* signInNote = makeNote(
-	    tr("Keeps the iPhone link available whenever this PC is on. Sign-in launches use the last build."), mobile);
+	    tr("Serves the private iPhone link whenever this PC is on, without opening the library. "
+	       "Sign-in launches use the last build. Open the full GUI from the tray or the launcher when you want to play."),
+	    mobile);
 	mobileForm->addRow(signInNote);
 	if (!kStartupScript || willowToolsScript(kStartupScript).isEmpty()) {
 		m_startAtSignIn->setEnabled(false);

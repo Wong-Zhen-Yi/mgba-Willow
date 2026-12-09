@@ -1,4 +1,4 @@
-# Open Willow minimized at Windows sign-in so the iPhone link is always served.
+# Start Willow Mobile at Windows sign-in (tray + Tailscale Serve, no library window).
 param([switch]$Remove)
 
 $ErrorActionPreference = 'Stop'
@@ -52,7 +52,9 @@ $shortcut.Arguments = '"' + $launcher + '"'
 $shortcut.WorkingDirectory = $repoRoot
 $shortcut.IconLocation = "$appPath,0"
 $shortcut.WindowStyle = 1
-$shortcut.Description = 'Open mGBA Willow minimized and serve Willow Mobile'
+$shortcut.Description = 'Serve Willow Mobile at sign-in (tray only, no emulator window)'
 $shortcut.Save()
-Write-Host 'mGBA Willow will open minimized at Windows sign-in. Check its tray icon for server status.'
+Write-Host 'Willow Mobile will start at Windows sign-in without opening the emulator window.'
+Write-Host 'Check the tray icon for server status, or use Hermes /pair for the private link.'
+Write-Host 'Open the full GUI later with Launch mGBA.cmd or Open mGBA Willow in the tray.'
 Write-Host 'To undo this, run "Launch mGBA.cmd" --remove-startup.'
