@@ -1,0 +1,170 @@
+<h2>Design · Peek + toast (revised)</h2>
+<p class="subtitle">GBA 3:2 screen stays short. Leftover height goes into a larger gamepad.</p>
+
+<style>
+  .wrap {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    margin-top: 12px;
+  }
+  @media (max-width: 700px) { .wrap { grid-template-columns: 1fr; } }
+  .phone {
+    width: 100%;
+    aspect-ratio: 9 / 19.5;
+    border-radius: 28px;
+    border: 2px solid #49415b;
+    background: #1b1825;
+    padding: 12px 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #f6f0ec;
+    font: 11px system-ui, sans-serif;
+  }
+  .ph-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; flex: none; }
+  .ph-title { font-weight: 700; font-size: 13px; letter-spacing: -.03em; }
+  .ph-title span { color: #d8c4ff; }
+  .ph-sub { color: #c5b9cc; font-size: 9px; margin-top: 2px; }
+  .ph-btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .ph-chip {
+    border: 1px solid #49415b;
+    background: #272335;
+    border-radius: 8px;
+    min-height: 28px;
+    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 9px;
+    font-weight: 700;
+  }
+  .ph-chip.action { background: #ffb688; color: #100f17; border-color: #ffb688; }
+  .ph-screen {
+    position: relative;
+    flex: 0 0 auto;
+    width: 100%;
+    aspect-ratio: 3 / 2;
+    border-radius: 12px;
+    border: 2px solid #49415b;
+    background: linear-gradient(180deg, #1a3a2a, #0d1a14 45%, #152238);
+    overflow: hidden;
+  }
+  .toast {
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 20px);
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #100f17e6;
+    border: 1px solid #49415b;
+    color: #c5b9cc;
+    font-size: 9px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ph-pad {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: grid;
+    grid-template-rows: auto 1fr;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+    align-content: stretch;
+  }
+  .ph-pad > .row {
+    height: 28px;
+    border-radius: 8px;
+    background: #272335;
+    border: 1px solid #49415b;
+  }
+  .ph-primary {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    align-self: stretch;
+    padding: 4px 2px 0;
+  }
+  .ph-dpad {
+    width: min(42%, 110px);
+    aspect-ratio: 1;
+    max-height: 100%;
+    background:
+      linear-gradient(#272335,#272335) center / 33% 100% no-repeat,
+      linear-gradient(#272335,#272335) center / 100% 33% no-repeat;
+    border-radius: 8px;
+  }
+  .ph-ab { display: flex; gap: 12px; align-items: flex-end; height: 70%; }
+  .ph-ab i {
+    width: clamp(36px, 12vw, 48px);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #d8c4ff;
+    display: block;
+  }
+  .ph-ab i:first-child { transform: translateY(18%); background: #c5b9cc; }
+  .notes h3 { margin: 0 0 8px; font-size: 15px; }
+  .notes ol { margin: 0; padding-left: 1.2rem; line-height: 1.45; }
+  .notes li { margin-bottom: 8px; }
+  .notes .label { display: block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #d8c4ff; margin-bottom: 2px; }
+  .arrow { color: #d8c4ff; font-weight: 700; }
+</style>
+
+<div class="wrap">
+  <div class="phone" aria-hidden="true">
+    <div class="ph-header">
+      <div>
+        <div class="ph-title">Willow <span>Mobile</span></div>
+        <div class="ph-sub">Pokémon Emerald</div>
+      </div>
+      <div class="ph-btns">
+        <span class="ph-chip">❚❚</span>
+        <span class="ph-chip action">▶</span>
+        <span class="ph-chip">Settings</span>
+        <span class="ph-chip">Games</span>
+      </div>
+    </div>
+    <div class="ph-screen">
+      <div class="toast">Starting Pokémon Emerald on the PC…</div>
+    </div>
+    <div class="ph-pad">
+      <div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div>
+      <div class="ph-primary">
+        <div class="ph-dpad"></div>
+        <div class="ph-ab"><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes section">
+    <h3>Section 1 · Portrait layout <span class="arrow">↻</span></h3>
+    <ol>
+      <li>
+        <span class="label">Screen</span>
+        Full-width 3:2 GBA panel under the header. Do not stretch it taller — leftover height is not for the screen.
+      </li>
+      <li>
+        <span class="label">Gamepad fills the rest</span>
+        Pad sits snug under the screen and <strong>flex-grows</strong> into remaining height. D-pad and A/B scale up with that space (respect Settings → Button size as a floor/ceiling multiplier). Shoulder / Select / Start stay a single row above the primary controls.
+      </li>
+      <li>
+        <span class="label">Header chrome</span>
+        Pause + Auto Play as compact icon buttons in the header; Settings + Games stay. Remove the under-screen <code>.player-controls</code> row.
+      </li>
+      <li>
+        <span class="label">Status toast</span>
+        Short pill over the top of the screen on message change; auto-hide after a few seconds.
+      </li>
+      <li>
+        <span class="label">Out of scope</span>
+        Landscape side layout, Deck shelf, library/settings pages unchanged unless packing breaks them.
+      </li>
+    </ol>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top:16px">Does revised Section 1 look right? Reply yes / notes.</p>

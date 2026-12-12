@@ -1,0 +1,137 @@
+<h2>Design · Peek + toast (portrait play)</h2>
+<p class="subtitle">Confirm this packing before we lock the rest. Landscape stays on today’s side-pad layout.</p>
+
+<style>
+  .wrap {
+    display: grid;
+    grid-template-columns: minmax(220px, 280px) minmax(0, 1fr);
+    gap: 20px;
+    align-items: start;
+    margin-top: 12px;
+  }
+  @media (max-width: 700px) { .wrap { grid-template-columns: 1fr; } }
+  .phone {
+    width: 100%;
+    aspect-ratio: 9 / 19.5;
+    border-radius: 28px;
+    border: 2px solid #49415b;
+    background: #1b1825;
+    padding: 12px 10px 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    color: #f6f0ec;
+    font: 11px system-ui, sans-serif;
+  }
+  .ph-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; }
+  .ph-title { font-weight: 700; font-size: 13px; letter-spacing: -.03em; }
+  .ph-title span { color: #d8c4ff; }
+  .ph-sub { color: #c5b9cc; font-size: 9px; margin-top: 2px; }
+  .ph-btns { display: flex; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+  .ph-chip {
+    border: 1px solid #49415b;
+    background: #272335;
+    border-radius: 8px;
+    min-height: 28px;
+    padding: 0 8px;
+    display: inline-flex;
+    align-items: center;
+    font-size: 9px;
+    font-weight: 700;
+  }
+  .ph-chip.action { background: #ffb688; color: #100f17; border-color: #ffb688; }
+  .ph-chip.running { background: #d8c4ff; color: #100f17; border-color: #d8c4ff; }
+  .ph-screen {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    border-radius: 12px;
+    border: 2px solid #49415b;
+    background: linear-gradient(180deg, #1a3a2a, #0d1a14 45%, #152238);
+    overflow: hidden;
+  }
+  .toast {
+    position: absolute;
+    left: 50%;
+    top: 10px;
+    transform: translateX(-50%);
+    max-width: calc(100% - 20px);
+    padding: 6px 10px;
+    border-radius: 999px;
+    background: #100f17e6;
+    border: 1px solid #49415b;
+    color: #c5b9cc;
+    font-size: 9px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .ph-pad { flex: none; display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; }
+  .ph-pad > .row { height: 22px; border-radius: 6px; background: #272335; border: 1px solid #49415b; }
+  .ph-primary { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: center; padding-top: 4px; }
+  .ph-dpad {
+    width: 72px; height: 72px;
+    background:
+      linear-gradient(#272335,#272335) center / 24px 72px no-repeat,
+      linear-gradient(#272335,#272335) center / 72px 24px no-repeat;
+    border-radius: 6px;
+  }
+  .ph-ab { display: flex; gap: 8px; align-items: flex-end; }
+  .ph-ab i { width: 30px; height: 30px; border-radius: 50%; background: #d8c4ff; display: block; }
+  .ph-ab i:first-child { margin-bottom: -8px; background: #c5b9cc; }
+  .notes h3 { margin: 0 0 8px; font-size: 15px; }
+  .notes ol { margin: 0; padding-left: 1.2rem; line-height: 1.45; }
+  .notes li { margin-bottom: 8px; }
+  .notes .label { display: block; font-size: 11px; letter-spacing: .04em; text-transform: uppercase; color: #d8c4ff; margin-bottom: 2px; }
+</style>
+
+<div class="wrap">
+  <div class="phone" aria-hidden="true">
+    <div class="ph-header">
+      <div>
+        <div class="ph-title">Willow <span>Mobile</span></div>
+        <div class="ph-sub">Pokémon Emerald</div>
+      </div>
+      <div class="ph-btns">
+        <span class="ph-chip" title="Pause">❚❚</span>
+        <span class="ph-chip action" title="Auto Play">▶</span>
+        <span class="ph-chip">Settings</span>
+        <span class="ph-chip">Games</span>
+      </div>
+    </div>
+    <div class="ph-screen">
+      <div class="toast">Starting Pokémon Emerald on the PC…</div>
+    </div>
+    <div class="ph-pad">
+      <div class="row"></div><div class="row"></div><div class="row"></div><div class="row"></div>
+      <div class="ph-primary">
+        <div class="ph-dpad"></div>
+        <div class="ph-ab"><i></i><i></i></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="notes section">
+    <h3>Section 1 · Portrait layout</h3>
+    <ol>
+      <li>
+        <span class="label">Vertical packing</span>
+        Header → maximized 3:2 screen → gamepad with only a small gap. Drop <code>margin-top: auto</code> so the pad rides up under the screen. Same rule on every phone height.
+      </li>
+      <li>
+        <span class="label">Header chrome</span>
+        Pause and Auto Play move into the header as compact icon buttons (pressed / running states keep today’s colors). Settings + Games stay. The old <code>.player-controls</code> row under the screen goes away.
+      </li>
+      <li>
+        <span class="label">Status toast</span>
+        <code>#status</code> becomes a short pill over the top of the screen. Shows when the message changes (starting, pause, Auto Play, disconnect), then auto-hides after a few seconds. Empty / unchanged = hidden so the game stays clear.
+      </li>
+      <li>
+        <span class="label">Out of scope here</span>
+        Landscape side layout, Deck shelf, library/settings pages, and button-size setting stay as they are unless packing breaks them.
+      </li>
+    </ol>
+  </div>
+</div>
+
+<p class="subtitle" style="margin-top:16px">Does Section 1 look right so far? Reply yes / notes.</p>
